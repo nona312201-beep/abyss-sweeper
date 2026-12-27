@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>深渊扫步 // ABYSS SWEEPER</title>
+  <link rel="stylesheet" href="css/style.css?v=demo8" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-en">ABYSS SWEEPER</span>
+        <span class="brand-sep">//</span>
+        <span class="brand-zh">深渊扫步 DEMO</span>
+      </div>
+
+      <nav id="floor-progress" class="floor-progress" aria-label="深渊楼层进度"></nav>
+
+      <div class="topbar-actions">
+        <button id="btn-bgm" class="btn-chip" type="button" title="背景音乐开关">音乐: 开</button>
+        <button id="btn-sound" class="btn-chip" type="button" title="音效开关">音效: 开</button>
+        <button id="btn-help" class="btn-chip" type="button" title="规则说明">?</button>
+        <button id="btn-restart" class="btn-chip btn-chip-dark" type="button">重开</button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Workspace -->
+    <main class="workspace">
+      <!-- Left Column: Maximized Full-Body Portrait + Transparent Overlaid Status + Speech Bubble + Sniff + Pack -->
+      <aside id="left-panel" class="panel panel-left">
+        <section id="hero-portrait-card" class="portrait-card">
+          <div class="portrait-stage" id="portrait-stage">
+            <div class="portrait-art-clip">
+              <img id="hero-portrait-img" src="" alt="主角立绘" class="portrait-img" />
+              <div id="portrait-fx" class="portrait-fx" aria-hidden="true"></div>
+              <div class="lowhp-vignette" aria-hidden="true"></div>
+            </div>
+
+            <!-- Transparent-Background Status HUD overlaid cleanly over top margin -->
+            <div class="hud-transparent-top">
+              <div class="hud-id-block" id="hero-passive-tag" title="">
+                <div class="hud-name-line">
+                  <h2 id="hero-name" class="hero-name">—</h2>
+                  <span id="hero-badge" class="badge-tag">—</span>
+                </div>
+                <div id="hero-title" class="hero-title">—</div>
+                <div class="hud-mini-stats">
+                  <span>攻 <strong id="stat-atk">0</strong></span>
+                  <span>讨伐 <strong id="stat-kills">0</strong></span>
+                  <span>拆解 <strong id="stat-disarms">0</strong></span>
+                </div>
+              </div>
+
+              <div class="hud-bars-block">
+                <div class="meter">
+                  <div class="meter-label">
+                    <span>HP</span>
+                    <strong id="hp-text">0 / 0</strong>
+                  </div>
+                  <div class="meter-track">
+                    <div id="hp-ghost" class="meter-fill meter-ghost"></div>
+                    <div id="hp-fill" class="meter-fill meter-hp"></div>
+                  </div>
+                </div>
+
+                <div class="meter">
+                  <div class="meter-label">
+                    <span>负重</span>
+                    <strong id="weight-text">0 / 0</strong>
+                  </div>
+                  <div class="meter-track">
+                    <div id="weight-fill" class="meter-fill meter-weight"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Transparent Floating Gear Tags (only visible once gear is found) -->
+            <div id="gear-row" class="gear-row"></div>
+
+            <!-- Rounded Soft Fade-In/Out Speech Bubble extending from upper-right of head onto main viewport -->
+            <div id="hero-speech" class="hero-speech" aria-live="polite">
+              <span id="hero-speech-text" class="hero-speech-text"></span>
+            </div>
+          </div>
+
+          <!-- Beastkin Sniff Active Skill docked directly under Hero Portrait -->
+          <div class="hero-skill-bar">
+            <button id="tool-sniff" class="tool-btn tool-sniff hero-sniff-btn" type="button" title="窥探周围2格内一格的真相（快捷键 Q）">
+              <span class="sniff-label">
+                <span class="sniff-icon" aria-hidden="true">◈</span>
+                <span>兽人嗅探</span>
+                <span class="kbd">Q</span>
+              </span>
+              <span class="sniff-meta">
+                <small>窥探2格内</small>
+                <strong id="sniff-count">2</strong>
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <section id="inventory-panel" class="inventory-panel">
+          <div class="section-head">
+            <span>团队行李包</span>
+            <span id="armed-hint" class="armed-hint hidden">选择目标格</span>
+          </div>
+          <div id="inventory-list" class="inventory-list"></div>
+        </section>
+      </aside>
+
+      <!-- Center Column: Dungeon Minesweeper Board + Event Overlay -->
+      <section id="center-panel" class="panel panel-center">
+        <div class="board-banner">
+          <div class="floor-info">
+            <span id="floor-code" class="floor-code">B03F</span>
+            <div>
+              <h1 id="floor-name" class="floor-name">深渊暗渠</h1>
+              <div id="floor-counts" class="floor-counts"></div>
+            </div>
+          </div>
+
+          <div class="tool-strip">
+            <button id="tool-move" class="tool-btn active" type="button" data-mode="move">
+              移动探路
+            </button>
+            <button id="tool-flag" class="tool-btn" type="button" data-mode="flag" title="也可直接右键格子标记">
+              标记 <span class="kbd">右键</span>
+            </button>
+            <button id="tool-map-toggle" class="tool-btn" type="button" title="收起或举起手持地图查看完整第一人称视野">
+              收起地图 <span class="kbd">M</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="board-viewport" class="board-viewport">
+          <!-- Layer 0: Live Pseudo-3D First-Person Dungeon Corridor -->
+          <canvas id="fpv-canvas" class="fpv-canvas" aria-label="第一人称迷宫视野"></canvas>
+
+          <!-- First-Person Quick Controls (visible when map is lowered) -->
+          <div id="fpv-controls" class="fpv-controls hidden">
+            <button id="fpv-turn-left" class="fpv-ctrl-btn" type="button" title="向左转身">↺ 左转</button>
+            <button id="fpv-step-fwd" class="fpv-ctrl-btn fpv-ctrl-main" type="button" title="向前迈步">↑ 前进</button>
+            <button id="fpv-turn-right" class="fpv-ctrl-btn" type="button" title="向右转身">↻ 右转</button>
+            <button id="fpv-raise-map" class="fpv-ctrl-btn fpv-ctrl-gold" type="button">举起地图 <span class="kbd">M</span></button>
+          </div>
+
+          <!-- Dedicated System Guide Card (separate from Mia's in-character speech bubble) -->
+          <div id="tut-system-card" class="tut-system-card hidden" role="status" aria-live="polite">
+            <div class="tut-sys-head">
+              <span id="tut-sys-tag" class="tut-sys-tag">系统提示</span>
+              <div id="tut-sys-actions" class="tut-sys-actions hidden">
+                <button id="btn-tut-skip" class="tut-sys-skip" type="button">跳过</button>
+                <button id="btn-tut-next" class="tut-sys-next" type="button">继续 ›</button>
+              </div>
+            </div>
+            <div id="tut-sys-text" class="tut-sys-text"></div>
+          </div>
+
+          <!-- Layer 1: Protagonist's Held Dungeon Map Sheet (bottom-left ergonomics + cute left hand + breathing rig) -->
+          <div id="held-map-sheet" class="held-map-sheet">
+            <div class="held-map-rig">
+              <!-- Back layer of left hand (fingers supporting underneath the map edge) -->
+              <svg class="hero-hand-back" viewBox="0 0 130 130" fill="none" aria-hidden="true">
+                <!-- Oversized pale-oatmeal sleeve entering from bottom-left -->
+                <path d="M-8 134 L18 76 L62 96 L48 134 Z" fill="#DDD4CC"/>
+                <path d="M18 76 L34 84 L10 134 L-8 134 Z" fill="#E65A38" opacity="0.88"/>
+                <path d="M40 86 L62 96 L53 118 L34 108 Z" fill="#C7B6A8"/>
+                <!-- Dark ink inner cuff trim -->
+                <path d="M17 75 L63 95 L68 86 L23 66 Z" fill="#171D26"/>
+                <circle cx="34" cy="78" r="2.2" fill="#E65A38"/>
+                <circle cx="49" cy="85" r="2.2" fill="#46607A"/>
+                <!-- Soft palm base & supporting fingers tucked behind map -->
+                <path d="M27 68 L62 84 L82 60 C87 54 83 45 75 47 L63 51 L68 38 C70 31 62 27 56 32 L46 43 L44 33 C42 27 34 27 32 34 L27 68 Z" fill="#F2C8B2"/>
+                <path d="M36 62 L58 72 L70 55 L52 46 Z" fill="#E59C7E"/>
+              </svg>
+
+              <div class="held-map-inner">
+                <div class="held-map-header">
+                  <span class="held-map-tab">HANDHELD MAP // 便携迷宫图</span>
+                  <span id="facing-readout" class="facing-readout">朝向：北 N</span>
+                </div>
+                <div id="dungeon-frame" class="dungeon-frame">
+                  <div id="dungeon-grid" class="dungeon-grid" role="grid" aria-label="深渊迷宫地图"></div>
+                </div>
+              </div>
+
+              <!-- Front layer of left hand (cute thumb & cuff edge lightly gripping outer map border only) -->
+              <svg class="hero-hand-front" viewBox="0 0 110 110" fill="none" aria-hidden="true">
+                <!-- Soft shadow cast by thumb onto outer paper edge -->
+                <path d="M26 54 C35 45 50 43 56 50 C60 55 56 64 46 69 L24 72 Z" fill="rgba(23,29,38,0.18)"/>
+                <!-- Sleeve cuff corner hugging bottom-left outer edge -->
+                <path d="M-4 114 L12 64 L46 80 L34 114 Z" fill="#E5DDD6"/>
+                <path d="M-4 114 L12 64 L22 69 L8 114 Z" fill="#E65A38" opacity="0.9"/>
+                <path d="M12 64 L46 80 L49 73 L16 57 Z" fill="#171D26"/>
+                <circle cx="25" cy="66" r="2" fill="#E65A38"/>
+                <circle cx="36" cy="71" r="1.8" fill="#46607A"/>
+                <!-- Cute flat-cel left thumb resting lightly on outer border (never covering tiles) -->
+                <path d="M20 60 C23 48 37 40 48 44 C55 47 55 56 47 61 C40 65 34 69 27 72 Z" fill="#F8D8C6"/>
+                <!-- Warm coral-peach flat-cel shadow plane on lower thumb -->
+                <path d="M23 64 C30 58 41 55 49 54 C52 57 49 61 43 64 C37 67 32 70 27 72 Z" fill="#EA9B7D"/>
+                <!-- Delicate fingernail highlight -->
+                <path d="M42 46 C46 45 50 47 50 50 C48 52 44 51 42 49 Z" fill="#FFF3EC"/>
+                <!-- Tiny cute knuckle blush -->
+                <ellipse cx="32" cy="53" rx="4" ry="2.2" transform="rotate(-18 32 53)" fill="#E65A38" opacity="0.22"/>
+              </svg>
+            </div>
+          </div>
+          <div id="board-hit-fx" class="board-hit-fx" aria-hidden="true"></div>
+        </div>
+
+        <div class="board-footer-bar">
+          <span id="status-banner" class="status-banner">点击迷雾格子迈出第一步。右键可循环标记怪物 / 陷阱 / 宝箱。</span>
+          <span id="stairs-compass" class="stairs-compass hidden"></span>
+        </div>
+
+        <!-- Event Overlay sits INSIDE center panel so Hero Portrait & Luggage remain visible/usable -->
+        <div id="event-overlay" class="event-overlay hidden" role="dialog" aria-modal="false">
+          <div id="event-card" class="event-card"></div>
+        </div>
+      </section>
+
+      <!-- Right Column: Sense Readout & Expedition Log -->
+      <aside id="right-panel" class="panel panel-right">
+        <section class="sense-panel">
+          <div class="section-head">
+            <span>感官提示解读</span>
+            <span class="mini-tag">八邻格</span>
+          </div>
+
+          <div class="sense-legend">
+            <div class="legend-item">
+              <span class="legend-swatch swatch-monster">2</span>
+              <div><strong>红数 · 怪物气息</strong><small>周围未清除的魔物数</small></div>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch swatch-trap">1</span>
+              <div><strong>蓝数 · 机关声响</strong><small>周围未拆解的陷阱数</small></div>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch swatch-chest">✦</span>
+              <div><strong>金星 · 宝物微光</strong><small>周围存在未开启宝箱</small></div>
+            </div>
+          </div>
+
+          <div id="current-sense-card" class="current-sense-card"></div>
+
+          <div class="tactic-tips">
+            <div class="tip-line">提前标记或探出<strong>怪物</strong>再踏入 → <strong>先手偷袭</strong></div>
+            <div class="tip-line">提前标记或探出<strong>陷阱</strong>再踏入 → <strong>判定放宽</strong></div>
+            <div class="tip-line">标错 → <strong>怪物抢攻 / 判定收紧</strong></div>
+            <div class="tip-line">战斗 / 陷阱中可直接点击左侧<strong>行李包道具</strong></div>
+          </div>
+        </section>
+
+        <section class="log-panel">
+          <div class="section-head">
+            <span>深渊行纪</span>
+            <span id="step-count" class="mini-tag">0 步</span>
+          </div>
+          <div id="field-log" class="field-log"></div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- Full-screen Title & Character Select Overlay -->
+    <div id="title-overlay" class="fullscreen-overlay">
+      <div class="title-poster">
+        <div class="title-header">
+          <div class="title-eyebrow">DEMO EDITION // 教学深坑 → B03F → SURFACE</div>
+          <h1 class="title-main">深渊扫步 <span>ABYSS SWEEPER</span></h1>
+          <p class="title-sub">
+            冒险者小队遭遇塌方，负责背行李的兽人小跟班孤身坠入迷宫最深渊 B03F。<br />
+            凭敏锐感官解读脚下数字、借用队友遗留的行李，避开或智胜魔物与机关，一路向上逃回地面！
+          </p>
+        </div>
+
+        <div id="hero-select-grid" class="hero-select-grid"></div>
+
+        <div class="title-footer">
+          <button id="btn-start-game" class="btn-primary-large" type="button">
+            进入深渊 · 开始逃生
+          </button>
+          <div class="title-controls-note">左键移动/探索 · 右键标记（红怪/蓝陷/金箱）· WASD/方向键走格 · Q 兽人嗅探</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Help Modal -->
+    <div id="help-overlay" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-head">
+          <h2>逃生规则速览</h2>
+          <button id="btn-close-help" class="btn-chip" type="button">关闭</button>
+        </div>
+        <div class="modal-body help-body">
+          <div class="help-block">
+            <h3>1. 迷宫版踩地雷（共 3 层）</h3>
+            <p>每个已探索地板都会显示周围 8 格内的感官情报：<strong>左上红数</strong>代表怪物数量，<strong>右下蓝数</strong>代表陷阱数量，<strong>右上金星 ✦</strong> 代表附近有宝箱。墙壁会阻挡通行。</p>
+          </div>
+          <div class="help-block">
+            <h3>2. 推理标记 &amp; 探出情报都有战术奖励</h3>
+            <p>右键（或切换「标记」模式后左键）可循环放置 <strong>怪 → 陷 → 箱 → 清除</strong> 标记；用<strong>探路石子（4 格内）/ 兽人嗅探 / 透视粉尘</strong>探出怪物或陷阱也同样生效！踏入已知怪物格会触发<strong>先手偷袭</strong>，踏入已知陷阱格会大幅放宽判定区间；但如果<strong>标错</strong>（教学关除外），怪物会抢先攻击，陷阱判定也会收紧。本层<strong>零意外遭遇</strong>抵达阶梯可额外回复 6 HP 并获得 1 颗探路石子。</p>
+          </div>
+          <div class="help-block">
+            <h3>3. 兽人行李员与负重</h3>
+            <p>背包装着队友寄放的道具。探路石子、透视粉尘、火焰瓶、烟雾弹、拆解工具都可在左侧行李包直接点击使用。如果携带过重超过上限，陷阱闪避会变窄，记得及时消耗道具！</p>
+          </div>
+          <div class="help-block">
+            <h3>4. 快捷操作</h3>
+            <p><span class="kbd">WASD</span> / <span class="kbd">方向键</span> 移动 · <span class="kbd">F</span> 切换标记模式 · <span class="kbd">Q</span> 兽人嗅探 · <span class="kbd">Space</span> 陷阱判定 / 掷骰 · <span class="kbd">Esc</span> 取消瞄准。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Story Cutscene Overlay (Intro & Floor Transition Interludes) -->
+    <div id="story-overlay" class="modal-overlay story-overlay hidden" role="dialog" aria-modal="true">
+      <div class="story-card">
+        <div class="story-art-frame">
+          <img id="story-img" src="" alt="剧情插画" class="story-img" />
+          <span id="story-eyebrow" class="story-eyebrow">PROLOGUE</span>
+          <button id="btn-story-skip" class="btn-chip story-skip-btn" type="button">跳过</button>
+        </div>
+        <div class="story-caption-box">
+          <div class="story-caption-head">
+            <h2 id="story-title" class="story-title">—</h2>
+            <span id="story-step-pill" class="mini-tag">1 / 2</span>
+          </div>
+          <p id="story-text" class="story-text">—</p>
+          <div class="story-actions">
+            <span class="story-hint">点击按钮或按 Space 继续</span>
+            <button id="btn-story-next" class="btn-primary-large story-next-btn" type="button">继续 ›</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory / Game Over Modal (with Ending Artwork) -->
+    <div id="end-overlay" class="modal-overlay hidden">
+      <div class="modal-card end-card">
+        <div class="end-art-frame">
+          <img id="end-img" src="" alt="结局插画" class="end-img" />
+        </div>
+        <div class="end-content">
+          <div id="end-eyebrow" class="end-eyebrow">EXPEDITION REPORT</div>
+          <h2 id="end-title" class="end-title">—</h2>
+          <p id="end-desc" class="end-desc">—</p>
+          <div id="end-stats" class="end-stats"></div>
+          <div class="end-actions">
+            <button id="btn-end-restart" class="btn-primary-large" type="button">再次挑战</button>
+            <button id="btn-end-select" class="btn-chip" type="button">返回标题</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Classic defer script chain (works seamlessly on file:// and http://) -->
+  <script defer src="js/config.js?v=demo8"></script>
+  <script defer src="js/audio.js?v=demo8"></script>
+  <script defer src="js/dungeon.js?v=demo8"></script>
+  <script defer src="js/fpv.js?v=demo8"></script>
+  <script defer src="js/combat.js?v=demo8"></script>
+  <script defer src="js/traps.js?v=demo8"></script>
+  <script defer src="js/renderer.js?v=demo8"></script>
+  <script defer src="js/game.js?v=demo8"></script>
+</body>
+</html>
