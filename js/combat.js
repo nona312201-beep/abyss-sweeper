@@ -11,7 +11,7 @@ window.AbyssSweeper.Combat = (function () {
     if (isTutorial) {
       return {
         id: tpl.id,
-        name: tpl.name + "（幼体）",
+        name: tpl.name + "（幼體）",
         image: tpl.image,
         elite: false,
         maxHp: 7,
@@ -41,7 +41,7 @@ window.AbyssSweeper.Combat = (function () {
 
   function currentIntent(enemy) {
     if (enemy.stunned) {
-      return { type: "stunned", label: "眩晕无法行动", dmg: 0 };
+      return { type: "stunned", label: "眩暈無法行動", dmg: 0 };
     }
     const raw = enemy.intents[enemy.intentIdx % enemy.intents.length];
     return {
@@ -64,8 +64,8 @@ window.AbyssSweeper.Combat = (function () {
       intelSource: intelSource || null,
       misread: !!misread && !ambush,
       feedback: ambush
-        ? `你提前${intelSource === "peek" ? "探出了" : intelSource === "known" ? "记住了" : "标出了"}「${enemy.name}」的踪迹！发动先手偷袭，白嫖一次挥击！`
-        : `遭遇「${enemy.name}」！观察它的下次意图，也可直接点击左侧行李包使用道具。`,
+        ? `你提前${intelSource === "peek" ? "探出了" : intelSource === "known" ? "記住了" : "標出了"}「${enemy.name}」的蹤跡！發動先手偷襲，白賺一次揮擊！`
+        : `遭遇「${enemy.name}」！觀察它的下次意圖，也可直接點擊左側行李包使用道具。`,
       enemyHitFx: false,
       busy: false,
       onUpdate,
@@ -77,7 +77,7 @@ window.AbyssSweeper.Combat = (function () {
       enemy.hp = Math.max(0, enemy.hp - dmg);
       enemy.stunned = true;
       active.enemyHitFx = true;
-      active.feedback = `先手偷袭成功！对「${enemy.name}」造成 ${dmg} 点伤害，并使其首回合陷入眩晕！`;
+      active.feedback = `先手偷襲成功！對「${enemy.name}」造成 ${dmg} 點傷害，並使其首回合陷入眩暈！`;
       Audio.slash();
       if (enemy.hp <= 0) {
         active.busy = true;
@@ -88,7 +88,7 @@ window.AbyssSweeper.Combat = (function () {
     } else if (active.misread) {
       const dmg = Math.max(1, enemy.atk);
       hero.hp = Math.max(0, hero.hp - dmg);
-      active.feedback = `你把这里误判成别的东西，被「${enemy.name}」抢先攻击，受到 ${dmg} 点伤害！`;
+      active.feedback = `你把這裡誤判成別的東西，被「${enemy.name}」搶先攻擊，受到 ${dmg} 點傷害！`;
       Audio.hit();
       if (hero.hp <= 0) {
         active.busy = true;
@@ -121,16 +121,16 @@ window.AbyssSweeper.Combat = (function () {
 
     if (intent.type === "stunned") {
       enemy.stunned = false;
-      msg += `「${enemy.name}」仍在眩晕中，错过了反击时机！`;
+      msg += `「${enemy.name}」仍在眩暈中，錯過了反擊時機！`;
     } else if (intent.type === "guard") {
       const dealt = playerBlocked ? Math.max(0, Math.floor(intent.dmg * 0.35)) : intent.dmg;
       if (playerBlocked) {
         const counter = 2;
         enemy.hp = Math.max(0, enemy.hp - counter);
-        msg += `「${enemy.name}」警戒反击被你格挡（受 ${dealt} 伤），反震造成 ${counter} 伤害！`;
+        msg += `「${enemy.name}」警戒反擊被你格擋（受 ${dealt} 傷），反震造成 ${counter} 傷害！`;
         Audio.block();
       } else {
-        msg += `「${enemy.name}」${intent.label}，造成 ${dealt} 点伤害。`;
+        msg += `「${enemy.name}」${intent.label}，造成 ${dealt} 點傷害。`;
         Audio.hit();
       }
       if (dealt > 0) {
@@ -145,10 +145,10 @@ window.AbyssSweeper.Combat = (function () {
       if (playerBlocked) {
         const counter = 2;
         enemy.hp = Math.max(0, enemy.hp - counter);
-        msg += `举包格挡成功！伤害降至 ${dealt}，顺势撞退敌人造成 ${counter} 伤害！`;
+        msg += `舉包格擋成功！傷害降至 ${dealt}，順勢撞退敵人造成 ${counter} 傷害！`;
         Audio.block();
       } else {
-        msg += `「${enemy.name}」使出 ${intent.label}，对你造成 ${dealt} 点伤害！`;
+        msg += `「${enemy.name}」使出 ${intent.label}，對你造成 ${dealt} 點傷害！`;
         Audio.hit();
       }
       hero.hp = Math.max(0, hero.hp - dealt);
@@ -186,7 +186,7 @@ window.AbyssSweeper.Combat = (function () {
     Audio.slash();
 
     if (enemy.hp <= 0) {
-      active.feedback = `你奋力挥击造成 ${dmg} 点伤害，击败了「${enemy.name}」！`;
+      active.feedback = `你奮力揮擊造成 ${dmg} 點傷害，擊敗了「${enemy.name}」！`;
       active.busy = true;
       active.onUpdate();
       setTimeout(() => finish("win"), 380);
@@ -194,27 +194,27 @@ window.AbyssSweeper.Combat = (function () {
     }
 
     const note = guardPenalty > 0
-      ? `你的挥击被格挡了 1 点，造成 ${dmg} 伤害。`
-      : `你挥击「${enemy.name}」造成 ${dmg} 点伤害。`;
+      ? `你的揮擊被格擋了 1 點，造成 ${dmg} 傷害。`
+      : `你揮擊「${enemy.name}」造成 ${dmg} 點傷害。`;
     runEnemyTurn(false, note);
   }
 
   function block() {
     if (!active || active.busy) return;
-    runEnemyTurn(true, "你把大行李包横在胸前！");
+    runEnemyTurn(true, "你把大行李包橫在胸前！");
   }
 
   function flee(weightRatio) {
     if (!active || active.busy) return;
     const chance = weightRatio <= 0.5 ? 1.0 : weightRatio <= 1.0 ? 0.78 : 0.55;
     if (Math.random() <= chance) {
-      active.feedback = "趁敌人扑空的瞬间，你敏捷钻回上一格！";
+      active.feedback = "趁敵人撲空的瞬間，你敏捷鑽回上一格！";
       active.busy = true;
       active.onUpdate();
       Audio.step();
       setTimeout(() => finish("flee"), 280);
     } else {
-      runEnemyTurn(false, "行李太重没能甩开！");
+      runEnemyTurn(false, "行李太重沒能甩開！");
     }
   }
 
@@ -228,18 +228,18 @@ window.AbyssSweeper.Combat = (function () {
       active.enemyHitFx = true;
       Audio.fire();
       if (enemy.hp <= 0) {
-        active.feedback = `队友的火焰瓶轰然炸裂！造成 ${dmg} 伤害，直接烧散了「${enemy.name}」！`;
+        active.feedback = `隊友的火焰瓶轟然炸裂！造成 ${dmg} 傷害，直接燒散了「${enemy.name}」！`;
         active.busy = true;
         active.onUpdate();
         setTimeout(() => finish("win"), 420);
       } else {
-        active.feedback = `火焰瓶造成 ${dmg} 伤害，并将「${enemy.name}」炸晕 1 回合！`;
+        active.feedback = `火焰瓶造成 ${dmg} 傷害，並將「${enemy.name}」炸暈 1 回合！`;
         active.onUpdate();
       }
       return true;
     }
     if (itemId === "smoke_bomb") {
-      active.feedback = "烟雾弹炸开！你捂住口鼻顺利退回上一安全格！";
+      active.feedback = "煙霧彈炸開！你摀住口鼻順利退回上一安全格！";
       active.busy = true;
       Audio.reveal();
       active.onUpdate();
@@ -247,7 +247,7 @@ window.AbyssSweeper.Combat = (function () {
       return true;
     }
     if (itemId === "potion") {
-      runEnemyTurn(false, "你在间隙迅速灌下治疗药水！");
+      runEnemyTurn(false, "你在間隙迅速灌下治療藥水！");
       return true;
     }
     return false;

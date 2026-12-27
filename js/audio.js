@@ -3,6 +3,8 @@ window.AbyssSweeper = window.AbyssSweeper || {};
 window.AbyssSweeper.Audio = (function () {
   let sfxEnabled = true;
   let bgmEnabled = true;
+  let sfxMaster = 1.0; // 0..1 slider multiplier
+  let bgmMaster = 1.0; // 0..1 slider multiplier
   let currentBgmKey = null;
   let bgmEl = null;
   let webCtx = null;
@@ -20,12 +22,13 @@ window.AbyssSweeper.Audio = (function () {
 
   // Custom warm, non-piercing Web Audio synth for Beastkin Sniff (soft inhale + mellow wooden-marimba chime)
   function playSynthSniff() {
-    if (!sfxEnabled) return;
+    if (!sfxEnabled || sfxMaster <= 0.001) return;
     const c = getWebCtx();
     if (!c) return;
     const now = c.currentTime;
+    const scale = sfxMaster;
 
-    // 1. Soft filtered breath / sniff air pulse (gentle mid-low band, zero harshness)
+    // 1. Soft filtered breath / sniff air pulse
     const bufLen = Math.floor(c.sampleRate * 0.14);
     const buf = c.createBuffer(1, bufLen, c.sampleRate);
     const data = buf.getChannelData(0);
@@ -43,7 +46,7 @@ window.AbyssSweeper.Audio = (function () {
 
     const nGain = c.createGain();
     nGain.gain.setValueAtTime(0.001, now);
-    nGain.gain.linearRampToValueAtTime(0.075, now + 0.045);
+    nGain.gain.linearRampToValueAtTime(0.075 * scale, now + 0.045);
     nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.135);
 
     noise.connect(bp);
@@ -52,15 +55,15 @@ window.AbyssSweeper.Audio = (function () {
     noise.start(now);
     noise.stop(now + 0.145);
 
-    // 2. Warm low-passed two-note sensory discovery tone (G4 -> C5, mellow & cozy)
+    // 2. Warm low-passed two-note sensory discovery tone (G4 -> C5)
     const lp = c.createBiquadFilter();
     lp.type = "lowpass";
     lp.frequency.value = 1250;
     lp.connect(c.destination);
 
     const notes = [
-      { freq: 392.0, start: 0.07, dur: 0.14, peak: 0.095 },
-      { freq: 523.25, start: 0.15, dur: 0.24, peak: 0.105 }
+      { freq: 392.0, start: 0.07, dur: 0.14, peak: 0.095 * scale },
+      { freq: 523.25, start: 0.15, dur: 0.24, peak: 0.105 * scale }
     ];
     for (const n of notes) {
       const osc = c.createOscillator();
@@ -68,7 +71,7 @@ window.AbyssSweeper.Audio = (function () {
       osc.type = "triangle";
       osc.frequency.setValueAtTime(n.freq, now + n.start);
       g.gain.setValueAtTime(0.001, now + n.start);
-      g.gain.linearRampToValueAtTime(n.peak, now + n.start + 0.018);
+      g.gain.linearRampToValueAtTime(Math.max(0.002, n.peak), now + n.start + 0.018);
       g.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
       osc.connect(g);
       g.connect(lp);
@@ -77,7 +80,7 @@ window.AbyssSweeper.Audio = (function () {
     }
   }
 
-  // SFX volumes reduced by 30% (×0.7) for balanced mix under BGM
+  // SFX base volumes (already tuned -30% for balanced mix under BGM)
   const SFX_PATHS = {
     step:      { src: "assets/audio/step.mp3", vol: 0.315, maxMs: 240 },
     flag:      { src: "assets/audio/flag.mp3", vol: 0.35 },
@@ -105,8 +108,17 @@ window.AbyssSweeper.Audio = (function () {
 
   const sfxCache = {};
 
+  function clamp01(v) {
+    return Math.max(0, Math.min(1, Number(v) || 0));
+  }
+
+  function applyBgmVolume() {
+    if (!bgmEl || !currentBgmKey || !BGM_PATHS[currentBgmKey]) return;
+    bgmEl.volume = clamp01(BGM_PATHS[currentBgmKey].vol * bgmMaster);
+  }
+
   function playSfx(key) {
-    if (!sfxEnabled) return;
+    if (!sfxEnabled || sfxMaster <= 0.001) return;
     const spec = SFX_PATHS[key];
     if (!spec) return;
     try {
@@ -117,7 +129,7 @@ window.AbyssSweeper.Audio = (function () {
         sfxCache[key] = base;
       }
       const inst = base.cloneNode(true);
-      inst.volume = spec.vol;
+      inst.volume = clamp01(spec.vol * sfxMaster);
       inst.play().catch(() => {});
       if (spec.maxMs) {
         setTimeout(() => {
@@ -148,7 +160,7 @@ window.AbyssSweeper.Audio = (function () {
       const spec = BGM_PATHS[key];
       const el = new Audio(spec.src);
       el.loop = true;
-      el.volume = spec.vol;
+      el.volume = clamp01(spec.vol * bgmMaster);
       bgmEl = el;
       el.play().catch(() => {});
     } catch (_) {}
@@ -168,12 +180,14 @@ window.AbyssSweeper.Audio = (function () {
   return {
     isEnabled() { return sfxEnabled; },
     isBgmEnabled() { return bgmEnabled; },
-    toggle() {
-      sfxEnabled = !sfxEnabled;
+    getSfxVolume() { return sfxMaster; },
+    getBgmVolume() { return bgmMaster; },
+    setSfxEnabled(on) {
+      sfxEnabled = !!on;
       return sfxEnabled;
     },
-    toggleBgm() {
-      bgmEnabled = !bgmEnabled;
+    setBgmEnabled(on) {
+      bgmEnabled = !!on;
       if (!bgmEnabled) {
         if (bgmEl) {
           try { bgmEl.pause(); } catch (_) {}
@@ -185,6 +199,17 @@ window.AbyssSweeper.Audio = (function () {
       }
       return bgmEnabled;
     },
+    setSfxVolume(val) {
+      sfxMaster = clamp01(val);
+      return sfxMaster;
+    },
+    setBgmVolume(val) {
+      bgmMaster = clamp01(val);
+      applyBgmVolume();
+      return bgmMaster;
+    },
+    toggle() { return this.setSfxEnabled(!sfxEnabled); },
+    toggleBgm() { return this.setBgmEnabled(!bgmEnabled); },
     setBgm(key) { playBgm(key); },
     stopBgm,
     step()       { playSfx("step"); },

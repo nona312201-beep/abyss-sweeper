@@ -3,14 +3,104 @@ window.AbyssSweeper = window.AbyssSweeper || {};
 (function () {
   const { CONFIG, Audio, Dungeon, FPV, Combat, Traps, Renderer } = window.AbyssSweeper;
 
+  const PREFS_KEY = "abyss_sweeper_prefs_v1";
+  const prefs = loadPrefs();
+
   let selectedHeroId = "girl";
   let state = null;
   let moveToken = 0;
+  let fallDmgTimer = null;
   let storyQueue = null;
   let poseTimer = null;
   let lastHeroHp = null;
   let lastEnemyRef = null;
-  let lastEnemyHp = 0;
+  let lastEnemyHp = null;
+
+  function loadPrefs() {
+    const def = {
+      bgmOn: true,
+      sfxOn: true,
+      bgmVol: 100,
+      sfxVol: 100,
+      mapBreath: true,
+      autoLowerMap: true
+    };
+    try {
+      const raw = localStorage.getItem(PREFS_KEY);
+      if (raw) return Object.assign(def, JSON.parse(raw));
+    } catch (_) {}
+    return def;
+  }
+
+  function savePrefs() {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    } catch (_) {}
+  }
+
+  function applyPrefs() {
+    Audio.setBgmEnabled(prefs.bgmOn);
+    Audio.setSfxEnabled(prefs.sfxOn);
+    Audio.setBgmVolume(prefs.bgmVol / 100);
+    Audio.setSfxVolume(prefs.sfxVol / 100);
+    document.body.classList.toggle("no-map-breath", !prefs.mapBreath);
+
+    const bgmBtn = document.getElementById("set-bgm-toggle");
+    if (bgmBtn) bgmBtn.textContent = prefs.bgmOn ? "開啟" : "關閉";
+    const sfxBtn = document.getElementById("set-sfx-toggle");
+    if (sfxBtn) sfxBtn.textContent = prefs.sfxOn ? "開啟" : "關閉";
+    const breathBtn = document.getElementById("set-breath-toggle");
+    if (breathBtn) breathBtn.textContent = prefs.mapBreath ? "開啟" : "關閉";
+    const autoBtn = document.getElementById("set-autolower-toggle");
+    if (autoBtn) autoBtn.textContent = prefs.autoLowerMap ? "開啟" : "關閉";
+
+    const bgmSlider = document.getElementById("set-bgm-vol");
+    if (bgmSlider) bgmSlider.value = String(prefs.bgmVol);
+    const bgmPct = document.getElementById("set-bgm-pct");
+    if (bgmPct) bgmPct.textContent = `${prefs.bgmVol}%`;
+
+    const sfxSlider = document.getElementById("set-sfx-vol");
+    if (sfxSlider) sfxSlider.value = String(prefs.sfxVol);
+    const sfxPct = document.getElementById("set-sfx-pct");
+    if (sfxPct) sfxPct.textContent = `${prefs.sfxVol}%`;
+
+    if (state) state.prefs = prefs;
+    savePrefs();
+  }
+
+  function openSettings(tabName) {
+    const ov = document.getElementById("settings-overlay");
+    if (!ov) return;
+    if (state) Renderer.renderSenseAndLog(state);
+    applyPrefs();
+    switchSettingsTab(tabName || "prefs");
+    ov.classList.remove("hidden");
+  }
+
+  function closeSettings() {
+    const ov = document.getElementById("settings-overlay");
+    if (ov) ov.classList.add("hidden");
+  }
+
+  function switchSettingsTab(tab) {
+    document.querySelectorAll(".settings-tab").forEach((btn) => {
+      const active = btn.dataset.tab === tab;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    document.getElementById("settings-tab-prefs").classList.toggle("hidden", tab !== "prefs");
+    document.getElementById("settings-tab-guide").classList.toggle("hidden", tab !== "guide");
+  }
+
+  function openJournal() {
+    if (state) Renderer.renderSenseAndLog(state);
+    Audio.flag();
+    document.getElementById("journal-overlay").classList.remove("hidden");
+  }
+
+  function closeJournal() {
+    document.getElementById("journal-overlay").classList.add("hidden");
+  }
 
   function setHeroPose(pose, revertMs) {
     if (!state) return;
@@ -82,7 +172,7 @@ window.AbyssSweeper = window.AbyssSweeper || {};
 
   function addLog(text, tone) {
     state.log.unshift({ text, tone: tone || "normal" });
-    if (state.log.length > 40) state.log.pop();
+    if (state.log.length > 50) state.log.pop();
   }
 
   function heroSay(text, tone, durationMs, sticky) {
@@ -90,25 +180,24 @@ window.AbyssSweeper = window.AbyssSweeper || {};
   }
 
   // Dynamic, non-locking single-corridor tutorial (7x3):
-  // Mia's speech bubble = pure in-character thoughts/dialogue (no fourth-wall words!).
+  // Mia's speech bubble = pure in-character thoughts/dialogue.
   // System card = clear rules & controls guidance.
   function computeTutorialGuide() {
     if (!state) return null;
     const cfg = CONFIG.FLOORS[state.floorIndex];
     if (!cfg || !cfg.tutorial) return null;
 
-    // 3-beat natural wake-up sequence right after falling into the tunnel
     if (state.tutIntroStep === 0) {
       return {
         key: "intro-0",
         pose: "fall",
         target: null,
         tone: "combat",
-        speech: "痛痛痛……不知道掉到迷宫哪一层了……大伙的声音都听不见了。",
+        speech: "痛痛痛……重重摔了一跤……不知道掉到迷宮哪一層了，大夥的聲音都聽不見了。",
         sysTag: "序幕 1 / 3",
-        sysText: "米娅抱着沉重的团队行李摔落在昏暗的塌方通道里。",
-        nextLabel: "拍拍灰站起来 ›",
-        status: "点击「拍拍灰站起来」或按 Space 继续。"
+        sysText: "米婭抱著沉重的團隊行李摔落在昏暗的塌方通道裡，受到了 10 點墜落傷害！",
+        nextLabel: "拍拍灰站起來 ›",
+        status: "點擊「拍拍灰站起來」或按 Space 繼續。"
       };
     }
     if (state.tutIntroStep === 1) {
@@ -117,11 +206,11 @@ window.AbyssSweeper = window.AbyssSweeper || {};
         pose: "idle",
         target: null,
         tone: "normal",
-        speech: "呼……拍拍身上的灰。还好这张迷宫图和队伍的行李都没丢，得想办法回到上层跟大家汇合！",
+        speech: "呼……拍拍身上的灰。還好這張迷宮圖和隊伍的行李都沒丟，得想辦法回到上層跟大家會合！",
         sysTag: "序幕 2 / 3",
-        sysText: "虽然前方通道被黑雾笼罩，但米娅随身带着便携地图与队友寄放的补给。",
-        nextLabel: "继续 ›",
-        status: "点击「继续」或按 Space。"
+        sysText: "雖然前方通道被黑霧籠罩，但米婭隨身帶著便攜地圖與隊友寄放的補給。",
+        nextLabel: "繼續 ›",
+        status: "點擊「繼續」或按 Space。"
       };
     }
     if (state.tutIntroStep === 2) {
@@ -130,11 +219,11 @@ window.AbyssSweeper = window.AbyssSweeper || {};
         pose: "sniff",
         target: null,
         tone: "stairs",
-        speech: "好浓的黑雾……不过靠着地图，还有兽人敏锐的嗅觉与听觉，应该能分辨前面安不安全！",
-        sysTag: "系统说明 · 感官提示",
-        sysText: "已探索的格子会显示周围 8 格的情报：红数＝周围魔物数量，蓝数＝周围陷阱数量，金星 ✦＝相邻有宝箱。",
-        nextLabel: "开始探索 ›",
-        status: "点击「开始探索」或按 Space 正式行动。"
+        speech: "好濃的黑霧……不過靠著地圖，還有獸人敏銳的嗅覺與聽覺，應該能分辨前面安不安全！",
+        sysTag: "系統說明 · 感官提示",
+        sysText: "已探索的格子會顯示周圍 8 格的情報：紅數＝周圍魔物數量，藍數＝周圍陷阱數量，金星 ✦＝相鄰有寶箱（可隨時點頂欄「⚙ 設定」複習）。",
+        nextLabel: "開始探索 ›",
+        status: "點擊「開始探索」或按 Space 正式行動。"
       };
     }
 
@@ -146,124 +235,134 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     const monsterTile = g[1][5];
     const stairsTile  = g[1][6];
 
-    // Phase 1: Chest (1,1)
     if (!chestTile.cleared) {
       return {
         key: "corridor-chest",
-        target: { type: "tile", r: 1, c: 1, label: "打开宝箱" },
+        target: { type: "tile", r: 1, c: 1, label: "打開寶箱" },
         tone: "chest",
-        speech: "咦？前面好像有什么东西微微发亮……是队友掉下来的物资吗？",
-        sysTag: "系统提示 1 / 4 · 宝箱线索",
-        sysText: "脚下出现金色星标「✦」，代表相邻格藏着宝箱。点击前方高亮格子前进并打开它！",
-        status: "点击前方高亮格子前进，打开宝箱获得补给。"
+        speech: "咦？前面好像有什麼東西微微發亮……是隊友掉下來的物資嗎？",
+        sysTag: "系統提示 1 / 5 · 寶箱線索",
+        sysText: "腳下出現金色星標「✦」，代表相鄰格藏著寶箱。點擊前方高亮格子前進並打開它！",
+        status: "點擊前方高亮格子前進，打開寶箱獲得補給。"
       };
     }
 
-    // Phase 2a: Step into (1,2) to reveal Blue 1
+    if (
+      chestTile.cleared &&
+      !state.tutHealed &&
+      state.hero.hp < state.hero.maxHp &&
+      (state.inventory.potion || 0) > 0 &&
+      !safeMid1.revealed
+    ) {
+      return {
+        key: "corridor-use-potion",
+        pose: "idle",
+        target: { type: "item", itemId: "potion", label: "點擊回復" },
+        tone: "chest",
+        speech: "太好了，是治療藥水！剛才摔下來身上還痛著呢，先喝一瓶回復體力吧！",
+        sysTag: "系統提示 2 / 5 · 使用道具回復",
+        sysText: "剛才墜落損失了 10 點生命值！點擊左側「團隊行李包」中高亮的「治療藥水」，即可立即回復 10 點 HP。",
+        status: "點擊左側行李包中的「治療藥水」回復生命值。"
+      };
+    }
+
     if (!safeMid1.revealed && !trapTile.cleared) {
       return {
         key: "corridor-to-trap",
-        target: { type: "tile", r: 1, c: 2, label: "继续前进" },
+        target: { type: "tile", r: 1, c: 2, label: "繼續前進" },
         tone: "normal",
-        speech: "太好了，拿到补给心里踏实多了！继续往前探探路吧。",
-        sysTag: "系统提示 2 / 4 · 探索前行",
-        sysText: "已开启的宝箱格会留下灰字「箱」。点击前方格子前进（走路时地图会自动收起展示第一人称走廊）。",
-        status: "点击前方格子继续前进。"
+        speech: "呼——體力恢復了，感覺踏實多了！繼續往前探探路吧。",
+        sysTag: "系統提示 3 / 5 · 探索前行",
+        sysText: "已開啟的寶箱格會留下灰字「箱」。點擊前方格子前進（走路時地圖會自動收起展示第一人稱走廊）。",
+        status: "點擊前方格子繼續前進。"
       };
     }
 
-    // Phase 2b: Blue 1 visible -> Arm Beastkin Sniff
     if (!trapTile.cleared && !trapTile.peeked && !trapTile.revealed && !state.sniffMode) {
       return {
         key: "corridor-arm-sniff",
         pose: "sniff",
         target: { type: "sniff-btn" },
         tone: "trap",
-        speech: "等等……前面传来咔哒咔哒的机括声，直接踩上去肯定会中招！",
-        sysTag: "系统提示 2 / 4 · 陷阱与嗅探",
-        sysText: "脚下「蓝色数字 1」表示附近有 1 处陷阱！点击左侧立绘下方的「兽人嗅探（Q）」，准备安全侦查前方。",
-        status: "点击左侧「兽人嗅探（Q）」按钮。"
+        speech: "等等……前面傳來喀噠喀噠的機括聲，直接踩上去肯定會中招！",
+        sysTag: "系統提示 3 / 5 · 陷阱與嗅探",
+        sysText: "腳下「藍色數字 1」表示附近有 1 處陷阱！點擊左側立繪下方的「獸人嗅探（Q）」，準備安全偵查前方。",
+        status: "點擊左側「獸人嗅探（Q）」按鈕。"
       };
     }
 
-    // Phase 2c: Sniff armed -> Click trap tile (1,3)
     if (!trapTile.cleared && !trapTile.peeked && !trapTile.revealed && state.sniffMode) {
       return {
         key: "corridor-peek-trap",
-        target: { type: "tile", r: 1, c: 3, label: "嗅探这格" },
+        target: { type: "tile", r: 1, c: 3, label: "嗅探這格" },
         tone: "trap",
-        speech: "集中精神……声音就是从前面那团黑雾里传出来的！",
-        sysTag: "系统提示 2 / 4 · 安全窥探",
-        sysText: "点击前方高亮的迷雾格，即可在不触发陷阱的情况下看穿里面的内容！",
-        status: "点击前方「嗅探这格」安全探查。"
+        speech: "集中精神……聲音就是從前面那團黑霧裡傳出來的！",
+        sysTag: "系統提示 3 / 5 · 安全窺探",
+        sysText: "點擊前方高亮的迷霧格，即可在不觸發陷阱的情況下看穿裡面的內容！",
+        status: "點擊前方「嗅探這格」安全探查。"
       };
     }
 
-    // Phase 2d: Trap peeked -> Step onto (1,3) for widened QTE disarm
     if (!trapTile.cleared) {
       return {
         key: "corridor-disarm-trap",
-        target: { type: "tile", r: 1, c: 3, label: "谨慎通过" },
+        target: { type: "tile", r: 1, c: 3, label: "謹慎通過" },
         tone: "trap",
-        speech: "果然藏着落石机关！既然已经摸清位置，抓准时机就能平安躲过去！",
-        sysTag: "系统提示 2 / 4 · 谨慎拆解",
-        sysText: "提前探出（或右键标记）的陷阱，踏入时「判定安全区」会大幅放宽！点击前方「陷」格进行闪避判定。",
-        status: "点击前方「陷」格体验放宽后的陷阱判定。"
+        speech: "果然藏著落石機關！既然已經摸清位置，抓準時機就能平安躲過去！",
+        sysTag: "系統提示 3 / 5 · 謹慎拆解",
+        sysText: "提前探出（或右鍵標記）的陷阱，踏入時「判定安全區」會大幅放寬！點擊前方「陷」格進行閃避判定。",
+        status: "點擊前方「陷」格體驗放寬後的陷阱判定。"
       };
     }
 
-    // Phase 3a: Step into (1,4) to reveal Red 1
     if (!safeMid2.revealed && !monsterTile.cleared) {
       return {
         key: "corridor-to-monster",
-        target: { type: "tile", r: 1, c: 4, label: "继续前进" },
+        target: { type: "tile", r: 1, c: 4, label: "繼續前進" },
         tone: "normal",
-        speech: "呼——平安躲过去了！再往前看看通道通向哪里吧。",
-        sysTag: "系统提示 3 / 4 · 继续深入",
-        sysText: "处理完的陷阱会留下灰字「陷」方便回溯。点击前方格子继续前进！",
-        status: "点击前方格子继续前进。"
+        speech: "呼——平安躲過去了！再往前看看通道通向哪裡吧。",
+        sysTag: "系統提示 4 / 5 · 繼續深入",
+        sysText: "處理完的陷阱會留下灰字「陷」方便回溯。點擊前方格子繼續前進！",
+        status: "點擊前方格子繼續前進。"
       };
     }
 
-    // Phase 3b: Red 1 visible -> Right-click flag monster (1,5) before ambushing
     if (!monsterTile.cleared && monsterTile.flag !== "monster" && !monsterTile.peeked && !monsterTile.revealed) {
       return {
         key: "corridor-flag-monster",
         pose: "combat",
-        target: { type: "tile", r: 1, c: 5, label: "右键标怪" },
+        target: { type: "tile", r: 1, c: 5, label: "右鍵標怪" },
         tone: "combat",
-        speech: "唔……好浓的黏液怪气味！前面黑雾里一定蹲着魔物……",
-        sysTag: "系统提示 3 / 4 · 魔物与先手偷袭",
-        sysText: "脚下「红色数字 1」表示附近有 1 只魔物！试试「右键点击」前方迷雾格标出「怪」（也可直接踏入战斗），提前标出可触发先手偷袭！",
-        status: "右键点击前方迷雾格标出「怪」，或直接左键迎战。"
+        speech: "唔……好濃的黏液怪氣味！前面黑霧裡一定蹲著魔物……",
+        sysTag: "系統提示 4 / 5 · 魔物與先手偷襲",
+        sysText: "腳下「紅色數字 1」表示附近有 1 隻魔物！試試「右鍵點擊」前方迷霧格標出「怪」（也可直接踏入戰鬥），提前標出可觸發先手偷襲！",
+        status: "右鍵點擊前方迷霧格標出「怪」，或直接左鍵迎戰。"
       };
     }
 
-    // Phase 3c: Monster flagged/peeked -> Step onto (1,5) to ambush!
     if (!monsterTile.cleared) {
       return {
         key: "corridor-fight-monster",
         pose: "combat",
-        target: { type: "tile", r: 1, c: 5, label: "先手偷袭" },
+        target: { type: "tile", r: 1, c: 5, label: "先手偷襲" },
         tone: "combat",
-        speech: "位置记牢了！趁它还没发现，先下手为强！",
-        sysTag: "系统提示 3 / 4 · 发动偷袭",
-        sysText: "已标出魔物位置！现在左键点击前方「怪」格踏入战斗，将获得先手挥击＋首回合眩晕敌人！",
-        status: "左键点击前方「怪」格触发先手偷袭战斗。"
+        speech: "位置記牢了！趁牠還沒發現，先下手為強！",
+        sysTag: "系統提示 4 / 5 · 發動偷襲",
+        sysText: "已標出魔物位置！現在左鍵點擊前方「怪」格踏入戰鬥，將獲得先手揮擊＋首回合眩暈敵人！",
+        status: "左鍵點擊前方「怪」格觸發先手偷襲戰鬥。"
       };
     }
 
-    // Phase 4: Climb upward stairs (1,6)
     if (!stairsTile.revealed || state.phase === "explore") {
       return {
         key: "corridor-stairs",
         pose: "happy",
-        target: { type: "tile", r: 1, c: 6, label: "爬向上层" },
+        target: { type: "tile", r: 1, c: 6, label: "爬向上層" },
         tone: "stairs",
-        speech: "呼……总算解决它了！前面有微风吹下来，一定是通往上层的石阶！",
-        sysTag: "系统提示 4 / 4 · 离开教学通道",
-        sysText: "点击前方格子踏上向上阶梯，正式踏入 B03F 开始三层逃生之旅！（上楼后生命与嗅探将自动回满）",
-        status: "点击前方格子踏上阶梯，进入正式关卡 B03F！"
+        speech: "呼……總算解決牠了！前面有微風吹下來，一定是通往上層的石階！",
+        sysTag: "系統提示 5 / 5 · 離開教學通道",
+        sysText: "點擊前方格子踏上向上階梯，正式踏入 B03F 開始三層逃生之旅！（上樓後生命與嗅探將自動回滿）",
+        status: "點擊前方格子踏上階梯，進入正式關卡 B03F！"
       };
     }
 
@@ -327,12 +426,37 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     if (state) state.isWalking = false;
   }
 
-  function initRun(heroId) {
+  function triggerIntroFallDamage(delayMs) {
+    if (fallDmgTimer !== null) {
+      clearTimeout(fallDmgTimer);
+      fallDmgTimer = null;
+    }
+    const targetRunState = state;
+    if (!targetRunState || targetRunState.fallDamaged) return;
+    fallDmgTimer = setTimeout(() => {
+      fallDmgTimer = null;
+      if (!state || state !== targetRunState || state.fallDamaged) return;
+      state.fallDamaged = true;
+      const dmg = 10;
+      state.hero.hp = Math.max(1, state.hero.hp - dmg);
+      setHeroPose("fall", state.tutIntroStep > 0 ? 900 : undefined);
+      Audio.hit();
+      addLog(`從石橋重摔落底，受到 ${dmg} 點墜落傷害！（目前 HP ${state.hero.hp} / ${state.hero.maxHp}）`, "combat");
+      renderAll("hit");
+    }, typeof delayMs === "number" ? delayMs : 220);
+  }
+
+  function initRun(heroId, opts) {
     stopWalk();
+    if (fallDmgTimer !== null) {
+      clearTimeout(fallDmgTimer);
+      fallDmgTimer = null;
+    }
     Combat.cancel();
     Traps.cancel();
     Renderer.hideEventOverlay();
     Renderer.hideEndModal();
+    closeJournal();
 
     const tpl = CONFIG.HEROES[heroId] || CONFIG.HEROES.girl;
     if (poseTimer !== null) {
@@ -340,8 +464,9 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       poseTimer = null;
     }
     state = {
-      phase: "explore", // explore | combat | trap | chest | stairs | victory | defeat
-      heroPose: "fall", // starts fallen on the ground in the 3x3 tutorial pit!
+      phase: "explore",
+      heroPose: "fall",
+      prefs,
       hero: {
         id: tpl.id,
         name: tpl.name,
@@ -374,6 +499,8 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       sniffCharges: 2,
       revealProgress: 0,
       floorSurprises: 0,
+      fallDamaged: false,
+      tutHealed: false,
       tutIntroStep: 0,
       tutorialGuide: null,
       stats: { steps: 0, kills: 0, disarms: 0, chests: 0 },
@@ -384,9 +511,12 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     lastHeroHp = state.hero.hp;
     lastEnemyRef = null;
     Audio.setBgm("explore");
-    addLog(`${tpl.name} 跌落到昏暗的塌方通道中，准备寻路返回上层与队友汇合。`, "stairs");
+    addLog(`${tpl.name} 跌落到昏暗的塌方通道中，準備尋路返回上層與隊友會合。`, "stairs");
     syncTutorialGuide(true);
     renderAll();
+    if (!opts || !opts.deferFallDamage) {
+      triggerIntroFallDamage(240);
+    }
   }
 
   function loadFloor(floorIndex) {
@@ -403,7 +533,6 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     state.floorSurprises = 0;
     state.phase = "explore";
 
-    // Automatically face an open corridor at floor spawn
     state.facing = 0;
     for (let dir = 0; dir < 4; dir++) {
       const fv = FPV.FACING_VECS[dir];
@@ -417,23 +546,22 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     FPV.snapTo(state.playerPos, state.facing);
     if (floorIndex > 0) {
       if (floorIndex === 1) {
-        // Graduated from 3x3 tutorial pit into official B03F: full HP + full sniff charges!
         state.hero.hp = state.hero.maxHp;
         state.sniffCharges = 2;
         setHeroPose("happy", 2400);
-        addLog(`爬出教学深坑，正式踏入 ${built.cfg.code}「${built.cfg.name}」！（生命与嗅探已回满）`, "stairs");
-        heroSay(`爬上来了！这里是 ${built.cfg.code}，正式开始往上逃生！`, "stairs", 7500);
+        addLog(`爬出教學通道，正式踏入 ${built.cfg.code}「${built.cfg.name}」！（生命與嗅探已回滿）`, "stairs");
+        heroSay(`爬上來了！這裡是 ${built.cfg.code}，正式開始往上逃生！`, "stairs", 7500);
       } else {
         state.sniffCharges = Math.min(2, state.sniffCharges + 1);
         setHeroPose("happy", 2200);
         addLog(`攀升至 ${built.cfg.code}「${built.cfg.name}」！（嗅探充能 +1）`, "stairs");
-        heroSay(`到了 ${built.cfg.code}，离地面更近一步了！`, "stairs", 7500);
+        heroSay(`到了 ${built.cfg.code}，離地面更近一步了！`, "stairs", 7500);
       }
     }
     Renderer.setStatus(
       built.cfg.tutorial
-        ? "塌方通道：点击「继续」或按 Space 听米娅整理思绪。"
-        : `${built.cfg.code} ${built.cfg.name}：点击相邻或可达迷雾格前进，右键标记可获战术优势。`
+        ? "塌方通道：點擊「繼續」或按 Space 聽米婭整理思緒。"
+        : `${built.cfg.code} ${built.cfg.name}：點擊相鄰或可達迷霧格前進，右鍵標記可獲戰術優勢。`
     );
   }
 
@@ -444,8 +572,8 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       state.revealProgress -= 8;
       if (state.sniffCharges < 2) {
         state.sniffCharges++;
-        addLog("敏锐直觉恢复：兽人嗅探充能 +1。", "normal");
-        heroSay("嗅觉恢复了，可以再嗅探一次！", "trap", 3600);
+        addLog("敏銳直覺恢復：獸人嗅探充能 +1。", "normal");
+        heroSay("嗅覺恢復了，可以再嗅探一次！", "trap", 3600);
       }
     }
   }
@@ -455,12 +583,10 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     syncTutorialGuide(false);
     const weight = calcWeight(state);
     Renderer.renderTopProgress(state.floorIndex, state.phase === "victory");
-    Renderer.renderHeroPanel(state, weight, { onUseItem: handleUseItem });
-    if (lastHeroHp !== null && state.hero.hp !== lastHeroHp) {
-      const d = state.hero.hp - lastHeroHp;
-      Renderer.floatText(document.getElementById("portrait-stage"), d > 0 ? `+${d}` : `${d}`, d > 0 ? "heal" : "dmg");
-    }
-    lastHeroHp = state.hero.hp;
+    Renderer.renderHeroPanel(state, weight, {
+      onUseItem: handleUseItem,
+      onOpenJournal: openJournal
+    });
     Renderer.renderBoard(state, {
       onTileClick: handleTileClick,
       onTileRightClick: handleTileRightClick
@@ -468,6 +594,12 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     Renderer.renderSenseAndLog(state);
     FPV.syncState(state);
     if (fxType) Renderer.flashPortrait(fxType);
+    if (lastHeroHp !== null && state.hero.hp !== lastHeroHp) {
+      const diff = state.hero.hp - lastHeroHp;
+      const stage = document.getElementById("portrait-stage");
+      Renderer.floatText(stage, diff > 0 ? `+${diff}` : `${diff}`, diff > 0 ? "heal" : "dmg");
+    }
+    lastHeroHp = state.hero.hp;
   }
 
   function refreshCombatOverlay(fxType) {
@@ -484,13 +616,12 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       onBlock: () => Combat.block(),
       onFlee: () => Combat.flee(weightRatio)
     });
-    if (cs.enemy !== lastEnemyRef) {
-      lastEnemyRef = cs.enemy;
-      lastEnemyHp = cs.enemy.maxHp;
+    const prevHp = lastEnemyRef === cs.enemy ? lastEnemyHp : cs.enemy.maxHp;
+    if (cs.enemy.hp < prevHp) {
+      const box = document.querySelector("#event-card .enemy-art-box");
+      Renderer.floatText(box, `-${prevHp - cs.enemy.hp}`, "enemy-dmg");
     }
-    if (cs.enemy.hp < lastEnemyHp) {
-      Renderer.floatText(document.querySelector("#event-card .enemy-art-box"), `-${lastEnemyHp - cs.enemy.hp}`, "dmg");
-    }
+    lastEnemyRef = cs.enemy;
     lastEnemyHp = cs.enemy.hp;
     renderAll(fxType);
     Combat.clearFx();
@@ -508,8 +639,6 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     Renderer.showTrapOverlay(ts, hasDisarm, {
       onTrigger: () => Traps.trigger(),
       onDisarm: () => {
-        const cur = Traps.getState();
-        if (!cur || cur.resolved || cur.rolling) return;
         if (consumeItem("disarm_kit")) {
           Traps.useDisarmKit();
         }
@@ -554,29 +683,24 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       setHeroPose("combat");
       const isTutorial = !!(CONFIG.FLOORS[state.floorIndex] && CONFIG.FLOORS[state.floorIndex].tutorial);
       const knownByPeek = !wasRevealed && wasPeeked;
-      const knownByFlee = wasRevealed;
-      const ambush = wasFlag === "monster" || knownByPeek || knownByFlee;
-      const intelSource = knownByPeek ? "peek" : knownByFlee ? "known" : wasFlag === "monster" ? "flag" : null;
+      const ambush = wasFlag === "monster" || knownByPeek;
+      const intelSource = knownByPeek ? "peek" : wasFlag === "monster" ? "flag" : null;
       const misread = !ambush && !isTutorial && !!wasFlag && wasFlag !== t.content;
       if (!ambush) state.floorSurprises++;
       Audio.setBgm("combat");
       const enemyName = CONFIG.ENEMIES[t.entityId].name;
-      const intelNote = intelSource === "peek"
-        ? "（已侦破 · 先手偷袭！）"
-        : intelSource === "known"
-          ? "（记得它的位置 · 先手偷袭！）"
-          : intelSource === "flag"
-            ? "（提前标记 · 先手偷袭！）"
-            : misread
-              ? "（标记判断错了 · 被抢先攻击！）"
-              : "！";
-      addLog(`遭遇「${enemyName}」${intelNote}`, "combat");
+      const combatNote = ambush
+        ? (knownByPeek ? "（已偵破 · 先手偷襲！）" : "（提前標記 · 先手偷襲！）")
+        : misread
+          ? "（標記判斷錯了 · 敵人搶攻！）"
+          : "！";
+      addLog(`遭遇「${enemyName}」${combatNote}`, "combat");
       heroSay(
         ambush
-          ? `抓到你了，${enemyName}！先下手为强！`
+          ? `抓到你了，${enemyName}！先下手為強！`
           : misread
-            ? `糟糕！标记判断错了……竟然是${enemyName}！`
-            : `唔！前面窜出了${enemyName}！`,
+            ? `糟糕！標記判斷錯了……竟然是${enemyName}！`
+            : `唔！前面竄出了${enemyName}！`,
         "combat",
         4800
       );
@@ -597,30 +721,30 @@ window.AbyssSweeper = window.AbyssSweeper || {};
             Dungeon.recomputeHints(state.grid);
             const extra = safeFlood(res.tile.r, res.tile.c);
             recordRevealed(extra);
-            addLog(`击败「${res.enemy.name}」！周围魔物气息减少。`, "combat");
+            addLog(`擊敗「${res.enemy.name}」！周圍魔物氣息減少。`, "combat");
             if (state.stats.kills % 3 === 0) {
               state.hero.atk += 1;
               state.hero.maxHp += 2;
               state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + 2);
-              addLog(`生存经验提升：攻击 +1，最大生命 +2！`, "stairs");
-              heroSay("越来越顺手了！感觉变强了一些！", "stairs", 4200);
+              addLog("生存經驗提升：攻擊 +1，最大生命 +2！", "stairs");
+              heroSay("越來越順手了！感覺變強了一些！", "stairs", 4200);
             } else {
-              heroSay(`呼……总算解决了${res.enemy.name}！`, "combat", 3800);
+              heroSay(`呼……總算解決了${res.enemy.name}！`, "combat", 3800);
             }
             state.phase = "explore";
             Audio.setBgm("explore");
             setHeroPose("happy", 2200);
-            Renderer.setStatus(`击败了 ${res.enemy.name}，继续向上探索！`);
+            Renderer.setStatus(`擊敗了 ${res.enemy.name}，繼續向上探索！`);
             renderAll("loot");
           } else if (res.outcome === "flee") {
             state.playerPos = { r: state.prevPos.r, c: state.prevPos.c };
             FPV.snapTo(state.playerPos, state.facing);
-            addLog(`成功脱离战斗，退回安全格（魔物位置已暴露）。`, "normal");
-            heroSay("先撤回来！至少知道它躲在哪了。", "normal", 3800);
+            addLog("成功脫離戰鬥，退回安全格（魔物位置已暴露）。", "normal");
+            heroSay("先撤回來！至少知道牠躲在哪了。", "normal", 3800);
             state.phase = "explore";
             Audio.setBgm("explore");
             setHeroPose("idle");
-            Renderer.setStatus("已退回上一格，地图上已标出魔物位置。");
+            Renderer.setStatus("已退回上一格，地圖上已標出魔物位置。");
             renderAll();
           } else {
             state.phase = "defeat";
@@ -646,17 +770,17 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       const overweight = calcWeight(state) > state.hero.maxWeight;
       const trapName = CONFIG.TRAPS[t.entityId].name;
       const trapNote = flagged
-        ? (knownByPeek ? "（已侦破 · 判定放宽！）" : "（提前标记 · 判定放宽！）")
+        ? (knownByPeek ? "（已偵破 · 判定放寬！）" : "（提前標記 · 判定放寬！）")
         : misread
-          ? "（标记判断错了 · 判定收紧！）"
+          ? "（標記判斷錯了 · 判定收緊！）"
           : "！";
-      addLog(`触发「${trapName}」${trapNote}`, "trap");
+      addLog(`觸發「${trapName}」${trapNote}`, "trap");
       heroSay(
         flagged
-          ? `早就注意到这个${trapName}了，看我拆掉它！`
+          ? `早就注意到這個${trapName}了，看我拆掉它！`
           : misread
-            ? `糟糕！标记判断错了，竟然是${trapName}！`
-            : `哇！踩到${trapName}了，快躲开！`,
+            ? `糟糕！標記判斷錯了，竟然是${trapName}！`
+            : `哇！踩到${trapName}了，快躲開！`,
         "trap",
         4500
       );
@@ -681,15 +805,15 @@ window.AbyssSweeper = window.AbyssSweeper || {};
           if (res.tier === "perfect") {
             state.stats.disarms++;
             addItem("pebble", 1);
-            addLog(`完美拆解「${res.trap.name}」！回收 1 颗探路石子。`, "trap");
-            heroSay("完美避开！还顺手捡了颗探路石子！", "trap", 4000);
+            addLog(`完美拆解「${res.trap.name}」！回收 1 顆探路石子。`, "trap");
+            heroSay("完美避開！還順手撿了顆探路石子！", "trap", 4000);
           } else if (res.tier === "pass") {
             state.stats.disarms++;
-            addLog(`成功避开「${res.trap.name}」。`, "trap");
-            heroSay("呼……好险，平安躲过了！", "trap", 3600);
+            addLog(`成功避開「${res.trap.name}」。`, "trap");
+            heroSay("呼……好險，平安躲過了！", "trap", 3600);
           } else {
-            addLog(`「${res.trap.name}」造成 ${res.dmg} 点伤害！`, "combat");
-            heroSay(`呜痛……被${res.trap.name}擦到了！`, "combat", 4000);
+            addLog(`「${res.trap.name}」造成 ${res.dmg} 點傷害！`, "combat");
+            heroSay(`嗚痛……被${res.trap.name}擦到了！`, "combat", 4000);
           }
 
           if (state.hero.hp <= 0) {
@@ -704,7 +828,7 @@ window.AbyssSweeper = window.AbyssSweeper || {};
           const extra = safeFlood(res.tile.r, res.tile.c);
           recordRevealed(extra);
           state.phase = "explore";
-          Renderer.setStatus("机关已处理，继续探索迷宫。");
+          Renderer.setStatus("機關已處理，繼續探索迷宮。");
           renderAll();
         }
       });
@@ -716,8 +840,17 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       state.phase = "chest";
       setHeroPose("happy", 3200);
       Audio.chest();
-      const loot = rollLoot();
-      const note = CONFIG.PARTY_NOTES[Math.floor(Math.random() * CONFIG.PARTY_NOTES.length)];
+      const isTutorial = !!(CONFIG.FLOORS[state.floorIndex] && CONFIG.FLOORS[state.floorIndex].tutorial);
+      let loot;
+      let note;
+      if (isTutorial) {
+        const it = CONFIG.ITEMS.potion;
+        loot = { kind: "item", id: it.id, name: it.name, desc: it.desc, glyph: it.glyph, qty: 1, weight: it.weight };
+        note = "「萬一摔傷了千萬別硬撐！把這瓶治療藥水先喝下去恢復體力再走！」—— 牧師姐姐的叮囑";
+      } else {
+        loot = rollLoot();
+        note = CONFIG.PARTY_NOTES[Math.floor(Math.random() * CONFIG.PARTY_NOTES.length)];
+      }
       const overAfter = calcWeight(state) + loot.weight > state.hero.maxWeight;
       renderAll("loot");
 
@@ -726,12 +859,14 @@ window.AbyssSweeper = window.AbyssSweeper || {};
         if (loot.kind === "gear") {
           state.gear.push(loot.id);
           CONFIG.GEAR[loot.id].apply(state.hero);
-          addLog(`装备了队友留下的「${loot.name}」！（${loot.desc}）`, "chest");
-          heroSay(`是队友留下的「${loot.name}」，先借我用一下！`, "chest", 4500);
+          addLog(`裝備了隊友留下的「${loot.name}」！（${loot.desc}）`, "chest");
+          heroSay(`是隊友留下的「${loot.name}」，先借我用一下！`, "chest", 4500);
         } else {
           addItem(loot.id, loot.qty);
-          addLog(`拾取宝箱物资：${loot.name} ×${loot.qty}。`, "chest");
-          heroSay(`太好了！拿到「${loot.name}」×${loot.qty}！`, "chest", 4200);
+          addLog(`拾取寶箱物資：${loot.name} ×${loot.qty}。`, "chest");
+          if (!isTutorial) {
+            heroSay(`太好了！拿到「${loot.name}」×${loot.qty}！`, "chest", 4200);
+          }
         }
         t.cleared = true;
         t.flag = null;
@@ -741,7 +876,7 @@ window.AbyssSweeper = window.AbyssSweeper || {};
         recordRevealed(extra);
         Renderer.hideEventOverlay();
         state.phase = "explore";
-        Renderer.setStatus(`获得了 ${loot.name}！`);
+        Renderer.setStatus(`獲得了 ${loot.name}！`);
         renderAll("loot");
       });
       return;
@@ -756,9 +891,9 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       Audio.stairs();
       heroSay(
         curCfg.tutorial
-          ? "找到爬出深坑的石阶了！上去就正式开始逃生！"
+          ? "找到爬出通道的石階了！上去就正式開始逃生！"
           : nextCfg
-            ? "找到向上的阶梯了！可以往上爬了！"
+            ? "找到向上的階梯了！可以往上爬了！"
             : "上面有光！那就是回地面的出口！",
         "stairs",
         7500
@@ -773,21 +908,21 @@ window.AbyssSweeper = window.AbyssSweeper || {};
           if (!curCfg.tutorial && state.floorSurprises === 0) {
             state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + 6);
             addItem("pebble", 1);
-            addLog("完美侦察：本层零意外遭遇！回复 6 HP，获得 1 颗探路石子。", "stairs");
-            heroSay("这一层全都看穿了！回复 6 HP，还捡了 1 颗探路石子！", "stairs", 4500);
+            addLog("完美偵察：本層零意外遭遇！回復 6 HP，獲得 1 顆探路石子。", "stairs");
+            heroSay("這一層全都看穿了！回復 6 HP，還撿了 1 顆探路石子！", "stairs", 4500);
           }
           if (nextCfg) {
             const nextIdx = state.floorIndex + 1;
             const transitionText = curCfg.tutorial
-              ? `爬出塌方深坑，真正的古代迷宫【${nextCfg.code} · ${nextCfg.name}】在眼前展开！${state.hero.name}整理好行囊（体力与嗅探已回满），只要往上突破三层就能重返地面！`
+              ? `爬出塌方通道，真正的古代迷宮【${nextCfg.code} · ${nextCfg.name}】在眼前展開！${state.hero.name}整理好行囊（體力與嗅探已回滿），只要往上突破三層就能重返地面！`
               : nextIdx === 2
-                ? `顺着潮湿石阶一路向上，金属齿轮摩擦的回响越来越近——前方就是【${nextCfg.code} · ${nextCfg.name}】。${state.hero.name}紧紧背好队友的行李，准备迎接更密集的机关！`
-                : `穿过深暗的回廊，一丝带着地表青草气息的微风从头顶竖井吹落下来！前方就是最后一层【${nextCfg.code} · ${nextCfg.name}】——再爬上去就能与队友会合了！`;
+                ? `順著潮濕石階一路向上，金屬齒輪摩擦的回響越來越近——前方就是【${nextCfg.code} · ${nextCfg.name}】。${state.hero.name}緊緊背好隊友的行李，準備迎接更密集的機關！`
+                : `穿過深暗的迴廊，一絲帶著地表青草氣息的微風從頭頂豎井吹落下來！前方就是最後一層【${nextCfg.code} · ${nextCfg.name}】——再爬上去就能與隊友會合了！`;
             playStory(
               [{
                 image: "assets/story-ascend.jpg",
                 eyebrow: `INTERLUDE // ${curCfg.code} → ${nextCfg.code}`,
-                title: curCfg.tutorial ? `正式启程：踏入 ${nextCfg.code} ${nextCfg.name}` : `向上攀登：前往 ${nextCfg.code} ${nextCfg.name}`,
+                title: curCfg.tutorial ? `正式啟程：踏入 ${nextCfg.code} ${nextCfg.name}` : `向上攀登：前往 ${nextCfg.code} ${nextCfg.name}`,
                 text: transitionText,
                 finishLabel: `踏入 ${nextCfg.code} ›`
               }],
@@ -801,7 +936,7 @@ window.AbyssSweeper = window.AbyssSweeper || {};
             state.phase = "victory";
             setHeroPose("happy");
             Audio.victory();
-            addLog("逃出深渊！成功与冒险者小队会合！", "stairs");
+            addLog("逃出深淵！成功與冒險者小隊會合！", "stairs");
             renderAll("loot");
             Renderer.showEndModal(true, state);
           }
@@ -820,7 +955,7 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     if (missingGear.length > 0 && Math.random() < 0.28) {
       const gid = missingGear[Math.floor(Math.random() * missingGear.length)];
       const g = CONFIG.GEAR[gid];
-      return { kind: "gear", id: gid, name: g.name, desc: g.desc, glyph: "装", qty: 1, weight: g.weight };
+      return { kind: "gear", id: gid, name: g.name, desc: g.desc, glyph: "裝", qty: 1, weight: g.weight };
     }
     const table = [
       { id: "potion", qty: 1, w: 22 },
@@ -849,11 +984,10 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     const myToken = ++moveToken;
     if (state.heroPose === "fall") setHeroPose("idle");
     state.isWalking = true;
-    Renderer.setStatus("收起地图，正在向目标格前进……");
+    Renderer.setStatus(prefs.autoLowerMap ? "收起地圖，正在向目標格前進……" : "正在向目標格前進……");
     renderAll();
 
-    // Give the map sheet a crisp beat to dip down so the full 3D corridor opens up
-    if (!state.mapLowered) {
+    if (!state.mapLowered && prefs.autoLowerMap) {
       await sleep(130);
       if (myToken !== moveToken || !state || state.phase !== "explore") return;
     }
@@ -888,9 +1022,8 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       if (state.phase !== "explore") return;
     }
 
-    // Safe arrival: pause briefly so player sees the lifted black fog, then raise map back up!
     if (myToken === moveToken && state && state.phase === "explore") {
-      if (!state.mapLowered) {
+      if (!state.mapLowered && prefs.autoLowerMap) {
         await sleep(220);
       }
       if (myToken === moveToken && state && state.phase === "explore") {
@@ -900,8 +1033,8 @@ window.AbyssSweeper = window.AbyssSweeper || {};
           tutNow
             ? tutNow.status
             : state.mapLowered
-              ? "安全抵达当前格，可继续漫游或按 M 举起地图。"
-              : "安全抵达，已重新展开便携迷宫图。"
+              ? "安全抵達目前格，可繼續漫遊或按 M 舉起地圖。"
+              : "安全抵達，已重新展開便攜迷宮圖。"
         );
         renderAll();
       }
@@ -917,33 +1050,33 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     } else {
       t.flag = null;
     }
-    if (sourceLabel === "兽人嗅探") {
+    if (sourceLabel === "獸人嗅探") {
       Audio.sniff();
     } else {
       Audio.reveal();
     }
     const labelMap = {
       monster: "魔物！",
-      trap: "机关陷阱！",
-      chest: "宝箱！",
-      stairs: "向上阶梯！",
+      trap: "機關陷阱！",
+      chest: "寶箱！",
+      stairs: "向上階梯！",
       empty: "安全空地。"
     };
     addLog(`${sourceLabel}探查到：${labelMap[t.content] || "未知"}`, t.content === "chest" ? "chest" : t.content === "trap" ? "trap" : t.content === "monster" ? "combat" : "normal");
     const speechMap = {
-      monster: sourceLabel === "探路石子" ? "石子砸到东西了……前面藏着怪物！" : "闻到血腥味了，那边藏着怪物！",
-      trap:    sourceLabel === "探路石子" ? "咔哒一声！石子触发了机关声，那边是陷阱！" : "听到机括声响了，那边有机关陷阱！",
-      chest:   "嗅到好东西的气味！那边有个宝箱！",
-      stairs:  "有风从上面吹下来……那边是向上阶梯！",
-      empty:   "嗯，那边安安静静的，可以放心走。"
+      monster: sourceLabel === "探路石子" ? "石子砸到東西了……前面藏著魔物！" : "聞到血腥味了，那邊藏著魔物！",
+      trap:    sourceLabel === "探路石子" ? "喀噠一聲！石子觸發了機關聲，那邊是陷阱！" : "聽到機括聲響了，那邊有機關陷阱！",
+      chest:   "嗅到好東西的氣味！那邊有個寶箱！",
+      stairs:  "有風從上面吹下來……那邊是向上階梯！",
+      empty:   "嗯，那邊安安靜靜的，可以放心走。"
     };
     const toneMap = { monster: "combat", trap: "trap", chest: "chest", stairs: "stairs", empty: "normal" };
     setHeroPose("sniff", 1800);
-    heroSay(speechMap[t.content] || "好像探查到什么了。", toneMap[t.content] || "normal", 7500);
+    heroSay(speechMap[t.content] || "好像探查到什麼了。", toneMap[t.content] || "normal", 7500);
     if (t.content === "empty" && t.monsterCount === 0 && t.trapCount === 0) {
       t.revealed = true;
       t.peeked = false;
-      const extra = Dungeon.floodRevealSafe(state.grid, r, c);
+      const extra = safeFlood(r, c);
       recordRevealed(extra + 1);
     }
     return true;
@@ -958,50 +1091,46 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     const t = state.grid[r][c];
     if (t.isWall) return;
 
-    // Armed pebble targeting
     if (state.armedItem === "pebble") {
       const dist = Math.abs(r - state.playerPos.r) + Math.abs(c - state.playerPos.c);
       if (t.revealed || t.peeked) {
-        Renderer.setStatus("请选择尚未探索的迷雾格投掷探路石子。");
+        Renderer.setStatus("請選擇尚未探索的迷霧格投擲探路石子。");
         return;
       }
       if (dist > CONFIG.PEBBLE_RANGE) {
-        Renderer.setStatus(`探路石子最多只能扔到 ${CONFIG.PEBBLE_RANGE} 格内的迷雾格。`);
+        Renderer.setStatus(`探路石子最多只能扔到 ${CONFIG.PEBBLE_RANGE} 格內的迷霧格。`);
         return;
       }
       if (consumeItem("pebble")) {
         state.armedItem = null;
         peekTile(r, c, "探路石子");
-        Renderer.setStatus("探路石子落定，已安全窥探目标格！");
+        Renderer.setStatus("探路石子落定，已安全窺探目標格！");
         renderAll();
       }
       return;
     }
 
-    // Beastkin sniff targeting
     if (state.sniffMode) {
       const dist = Math.abs(r - state.playerPos.r) + Math.abs(c - state.playerPos.c);
       if (t.revealed || t.peeked || dist > 2) {
-        Renderer.setStatus("兽人嗅探只能用于距离 2 格内的迷雾格。");
+        Renderer.setStatus("獸人嗅探只能用於距離 2 格內的迷霧格。");
         return;
       }
       if (state.sniffCharges > 0) {
         state.sniffCharges--;
         state.sniffMode = false;
-        peekTile(r, c, "兽人嗅探");
-        Renderer.setStatus("嗅探完成！不触发事件就得知了该格真相。");
+        peekTile(r, c, "獸人嗅探");
+        Renderer.setStatus("嗅探完成！不觸發事件就得知了該格真相。");
         renderAll();
       }
       return;
     }
 
-    // Flag mode via left-click
     if (state.mode === "flag" && !t.revealed && !t.peeked) {
       handleTileRightClick(r, c);
       return;
     }
 
-    // Clicking stairs tile player already stands on re-opens confirmation
     if (r === state.playerPos.r && c === state.playerPos.c && t.content === "stairs") {
       arriveAtTile(r, c);
       return;
@@ -1009,7 +1138,7 @@ window.AbyssSweeper = window.AbyssSweeper || {};
 
     const path = Dungeon.findPath(state.grid, state.playerPos, { r, c });
     if (!path) {
-      Renderer.setStatus("只能移动到与已探索区域相连的格子（墙壁不可通行）。");
+      Renderer.setStatus("只能移動到與已探索區域相連的格子（牆壁不可通行）。");
       return;
     }
     walkPath(path);
@@ -1024,12 +1153,12 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     t.flag = next;
     Audio.flag();
     const names = {
-      monster: "怪物（踏入可先手偷袭，标错将受惩罚）",
-      trap: "陷阱（踏入放宽判定，标错将受惩罚）",
-      chest: "宝箱（标错踏入怪/陷将受惩罚）",
-      null: "已清除标记"
+      monster: "魔物（踏入可先手偷襲，標錯將受懲罰）",
+      trap: "陷阱（踏入放寬判定，標錯將受懲罰）",
+      chest: "寶箱（標錯踏入怪/陷將受懲罰）",
+      null: "已清除標記"
     };
-    Renderer.setStatus(`标记更新：${names[String(next)]}`);
+    Renderer.setStatus(`標記更新：${names[String(next)]}`);
     renderAll();
   }
 
@@ -1040,20 +1169,21 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     if (itemId === "potion") {
       if (state.phase === "combat" && !Combat.canAct()) return;
       if (state.hero.hp >= state.hero.maxHp) {
-        Renderer.setStatus("生命值已满，无需饮用药水。");
+        Renderer.setStatus("生命值已滿，無需飲用藥水。");
         return;
       }
       consumeItem("potion");
       const heal = 10;
       state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + heal);
+      state.tutHealed = true;
       Audio.heal();
       setHeroPose("happy", 1800);
-      addLog(`饮用治疗药水，回复 ${heal} 点生命值。`, "normal");
-      heroSay("咕噜咕噜……好多了，继续加油！", "chest", 3600);
+      addLog(`飲用治療藥水，回復 ${heal} 點生命值。`, "normal");
+      heroSay("咕嚕咕嚕……好多了，傷口不痛了！繼續加油！", "chest", 4200);
       if (state.phase === "combat") {
         Combat.useItem("potion");
       } else {
-        Renderer.setStatus(`生命值回复 +${heal}！`);
+        Renderer.setStatus(`生命值回復 +${heal}！`);
         renderAll("heal");
       }
       return;
@@ -1065,9 +1195,9 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       state.sniffCharges = Math.min(2, state.sniffCharges + 1);
       Audio.heal();
       setHeroPose("happy", 1800);
-      addLog("享用行军干粮：回复 6 HP，兽人嗅探充能 +1。", "normal");
-      heroSay("吃点干粮补补体力，鼻子也变灵了！", "chest", 3800);
-      Renderer.setStatus("体力恢复！HP +6，嗅探 +1。");
+      addLog("享用行軍乾糧：回復 6 HP，獸人嗅探充能 +1。", "normal");
+      heroSay("吃點乾糧補補體力，鼻子也變靈了！", "chest", 3800);
+      Renderer.setStatus("體力恢復！HP +6，嗅探 +1。");
       renderAll("heal");
       return;
     }
@@ -1077,7 +1207,7 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       state.armedItem = state.armedItem === "pebble" ? null : "pebble";
       if (state.armedItem && state.mapLowered) state.mapLowered = false;
       setHeroPose(state.armedItem ? "sniff" : "idle");
-      Renderer.setStatus(state.armedItem ? `已拿起探路石子：点击 ${CONFIG.PEBBLE_RANGE} 格内任意迷雾格窥探真相（Esc 取消）。` : "已收回探路石子。");
+      Renderer.setStatus(state.armedItem ? `已拿起探路石子：點擊 ${CONFIG.PEBBLE_RANGE} 格內任意迷霧格窺探真相（Esc 取消）。` : "已收回探路石子。");
       renderAll();
       return;
     }
@@ -1090,26 +1220,26 @@ window.AbyssSweeper = window.AbyssSweeper || {};
         const nc = state.playerPos.c + dc;
         if (Dungeon.inBounds(state.grid, nr, nc)) {
           const targetTile = state.grid[nr][nc];
-          if (peekTile(nr, nc, "透视粉尘")) {
+          if (peekTile(nr, nc, "透視粉塵")) {
             count++;
             if (targetTile.content !== "empty") foundKinds.add(targetTile.content);
           }
         }
       }
       if (count === 0) {
-        Renderer.setStatus("周围没有未探索的迷雾格，省下了透视粉尘。");
-        heroSay("周围都看清了，省下这份粉尘吧。", "normal", 3200);
+        Renderer.setStatus("周圍沒有未探索的迷霧格，省下了透視粉塵。");
+        heroSay("周圍都看清了，省下這份粉塵吧。", "normal", 3200);
         return;
       }
       consumeItem("reveal_dust");
       if (foundKinds.has("monster") || foundKinds.has("trap")) {
-        heroSay(`粉尘显形了！周围 ${count} 格藏着危险，小心！`, "combat", 4600);
+        heroSay(`粉塵顯形了！周圍 ${count} 格藏著危險，小心！`, "combat", 4600);
       } else if (foundKinds.has("chest")) {
-        heroSay(`粉尘亮起来了！周围 ${count} 格里有宝箱！`, "chest", 4600);
+        heroSay(`粉塵亮起來了！周圍 ${count} 格裡有寶箱！`, "chest", 4600);
       } else {
-        heroSay(`撒出透视粉尘，周围 ${count} 格都很安全！`, "trap", 4200);
+        heroSay(`撒出透視粉塵，周圍 ${count} 格都很安全！`, "trap", 4200);
       }
-      Renderer.setStatus(`透视粉尘散开，安全显现了周围 ${count} 格！`);
+      Renderer.setStatus(`透視粉塵散開，安全顯現了周圍 ${count} 格！`);
       renderAll("loot");
       return;
     }
@@ -1117,7 +1247,7 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     if ((itemId === "firebomb" || itemId === "smoke_bomb") && state.phase === "combat") {
       if (!Combat.canAct()) return;
       if (consumeItem(itemId)) {
-        heroSay(itemId === "firebomb" ? "借用一下法师姐姐的火焰瓶——接招！" : "烟雾弹！趁现在快溜！", "combat", 3800);
+        heroSay(itemId === "firebomb" ? "借用一下法師姐姐的火焰瓶——接招！" : "煙霧彈！趁現在快溜！", "combat", 3800);
         Combat.useItem(itemId);
       }
       return;
@@ -1127,13 +1257,13 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       const ts = Traps.getState();
       if (!ts || ts.resolved || ts.rolling) return;
       if (consumeItem("disarm_kit")) {
-        heroSay("用拆解工具卡住机括——搞定！", "trap", 3800);
+        heroSay("用拆解工具卡住機括——搞定！", "trap", 3800);
         Traps.useDisarmKit();
       }
       return;
     }
 
-    Renderer.setStatus(`「${it.name}」当前时机无法使用。`);
+    Renderer.setStatus(`「${it.name}」目前時機無法使用。`);
   }
 
   async function moveByDelta(dr, dc) {
@@ -1184,7 +1314,7 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     const nr = state.playerPos.r + fv.dr * sign;
     const nc = state.playerPos.c + fv.dc * sign;
     if (!Dungeon.inBounds(state.grid, nr, nc) || state.grid[nr][nc].isWall) {
-      Renderer.setStatus("前方是墙壁，无法前进。试试转向或查看地图！");
+      Renderer.setStatus("前方是牆壁，無法前進。試試轉向或查看地圖！");
       return;
     }
     walkPath([{ r: nr, c: nc }], sign < 0);
@@ -1196,8 +1326,8 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     Audio.flag();
     Renderer.setStatus(
       state.mapLowered
-        ? "已收起地图：全屏第一人称视野（W前进 / A左转 / D右转 / M举起地图）。"
-        : "已举起便携迷宫图：上方同步显示第一人称伪3D走廊。"
+        ? "已收起地圖：全螢幕第一人稱視野（W前進 / A左轉 / D右轉 / M舉起地圖）。"
+        : "已舉起便攜迷宮圖：底層同步顯示第一人稱偽3D走廊。"
     );
     renderAll();
   }
@@ -1226,6 +1356,7 @@ window.AbyssSweeper = window.AbyssSweeper || {};
 
   function wireUI() {
     preloadImages();
+    applyPrefs();
     FPV.init(document.getElementById("fpv-canvas"));
     const selectHero = (id) => {
       selectedHeroId = id;
@@ -1237,21 +1368,21 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       document.getElementById("title-overlay").classList.add("hidden");
       Audio.stairs();
       const tpl = CONFIG.HEROES[selectedHeroId] || CONFIG.HEROES.girl;
-      initRun(selectedHeroId);
+      initRun(selectedHeroId, { deferFallDamage: true });
       playStory(
         [
           {
             image: "assets/story-intro.jpg",
             eyebrow: "PROLOGUE // 意外塌方",
-            title: "坠入迷宫最深渊",
-            text: `冒险者小队深入古代迷宫时石桥骤然崩裂！负责背负全队行李的${tpl.title}「${tpl.name}」脚下一空，紧抱着大背囊直直跌入漆黑深渊。`
+            title: "墜入迷宮最深淵",
+            text: `冒險者小隊深入古代迷宮時石橋驟然崩裂！負責背負全隊行李的${tpl.title}「${tpl.name}」腳下一空，緊抱著大背囊直直跌入漆黑深淵。`
           },
           {
             image: "assets/story-intro.jpg",
-            eyebrow: "PROLOGUE // 失足坠落",
-            title: "坠入深渊通道",
-            text: `“坚持住！我们在上面找路接应——！” 队友的呼喊在石块轰鸣中渐渐远去，四周很快陷入一片漆黑与寂静……`,
-            finishLabel: "醒过来 ›"
+            eyebrow: "PROLOGUE // 失足墜落",
+            title: "墜入深淵通道",
+            text: "「堅持住！我們在上面找路接應——！」隊友的呼喊在石塊轟鳴中漸漸遠去，四周很快陷入一片漆黑與寂靜……",
+            finishLabel: "醒過來 ›"
           }
         ],
         () => {
@@ -1260,6 +1391,7 @@ window.AbyssSweeper = window.AbyssSweeper || {};
           syncTutorialGuide(true);
           renderAll();
           Renderer.showFloorBanner(CONFIG.FLOORS[0].code, CONFIG.FLOORS[0].name);
+          triggerIntroFallDamage(260);
         }
       );
     });
@@ -1269,22 +1401,57 @@ window.AbyssSweeper = window.AbyssSweeper || {};
     document.getElementById("btn-tut-next").addEventListener("click", advanceTutIntro);
     document.getElementById("btn-tut-skip").addEventListener("click", skipTutIntro);
 
-    document.getElementById("btn-bgm").addEventListener("click", (e) => {
-      const on = Audio.toggleBgm();
-      e.currentTarget.textContent = on ? "音乐: 开" : "音乐: 关";
+    // Settings Modal Wiring
+    document.getElementById("btn-settings").addEventListener("click", () => openSettings("prefs"));
+    document.getElementById("btn-close-settings").addEventListener("click", closeSettings);
+    document.querySelectorAll(".settings-tab").forEach((btn) => {
+      btn.addEventListener("click", () => switchSettingsTab(btn.dataset.tab));
     });
 
-    document.getElementById("btn-sound").addEventListener("click", (e) => {
-      const on = Audio.toggle();
-      e.currentTarget.textContent = on ? "音效: 开" : "音效: 关";
+    document.getElementById("set-bgm-toggle").addEventListener("click", () => {
+      prefs.bgmOn = !prefs.bgmOn;
+      applyPrefs();
+    });
+    document.getElementById("set-sfx-toggle").addEventListener("click", () => {
+      prefs.sfxOn = !prefs.sfxOn;
+      applyPrefs();
+    });
+    document.getElementById("btn-test-sfx").addEventListener("click", () => {
+      Audio.sniff();
+    });
+    document.getElementById("set-bgm-vol").addEventListener("input", (e) => {
+      prefs.bgmVol = Number(e.target.value);
+      if (prefs.bgmVol > 0 && !prefs.bgmOn) prefs.bgmOn = true;
+      applyPrefs();
+    });
+    document.getElementById("set-sfx-vol").addEventListener("input", (e) => {
+      prefs.sfxVol = Number(e.target.value);
+      if (prefs.sfxVol > 0 && !prefs.sfxOn) prefs.sfxOn = true;
+      applyPrefs();
+    });
+    document.getElementById("set-breath-toggle").addEventListener("click", () => {
+      prefs.mapBreath = !prefs.mapBreath;
+      applyPrefs();
+    });
+    document.getElementById("set-autolower-toggle").addEventListener("click", () => {
+      prefs.autoLowerMap = !prefs.autoLowerMap;
+      applyPrefs();
+      if (state) renderAll();
+    });
+    document.getElementById("btn-set-restart").addEventListener("click", () => {
+      closeSettings();
+      if (!state) return;
+      initRun(state.hero.id);
+      Renderer.showFloorBanner(CONFIG.FLOORS[0].code, CONFIG.FLOORS[0].name);
+    });
+    document.getElementById("btn-set-title").addEventListener("click", () => {
+      closeSettings();
+      closeJournal();
+      document.getElementById("title-overlay").classList.remove("hidden");
     });
 
-    document.getElementById("btn-help").addEventListener("click", () => {
-      document.getElementById("help-overlay").classList.remove("hidden");
-    });
-    document.getElementById("btn-close-help").addEventListener("click", () => {
-      document.getElementById("help-overlay").classList.add("hidden");
-    });
+    // Journal Modal Wiring
+    document.getElementById("btn-close-journal").addEventListener("click", closeJournal);
 
     document.getElementById("btn-restart").addEventListener("click", () => {
       if (!state) return;
@@ -1306,7 +1473,7 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       state.mode = "move";
       state.armedItem = null;
       state.sniffMode = false;
-      Renderer.setStatus("移动模式：点击迷雾格探索，右键可标记。");
+      Renderer.setStatus("移動模式：點擊迷霧格探索，右鍵可標記。");
       renderAll();
     });
 
@@ -1315,17 +1482,18 @@ window.AbyssSweeper = window.AbyssSweeper || {};
       state.mode = state.mode === "flag" ? "move" : "flag";
       state.armedItem = null;
       state.sniffMode = false;
-      Renderer.setStatus(state.mode === "flag" ? "标记模式：左键迷雾格循环放置 怪 / 陷 / 箱 标记。" : "已切回移动模式。");
+      Renderer.setStatus(state.mode === "flag" ? "標記模式：左鍵迷霧格循環放置 怪 / 陷 / 箱 標記。" : "已切回移動模式。");
       renderAll();
     });
 
     document.getElementById("tool-sniff").addEventListener("click", () => {
       if (!state || state.phase !== "explore" || state.sniffCharges <= 0) return;
+      if (CONFIG.FLOORS[state.floorIndex].tutorial && state.tutIntroStep < 3) return;
       state.armedItem = null;
       state.sniffMode = !state.sniffMode;
       if (state.sniffMode && state.mapLowered) state.mapLowered = false;
       setHeroPose(state.sniffMode ? "sniff" : "idle");
-      Renderer.setStatus(state.sniffMode ? "兽人嗅探：点击距离 2 格内任意迷雾格窥探真相（Esc 取消）。" : "已取消嗅探。");
+      Renderer.setStatus(state.sniffMode ? "獸人嗅探：點擊距離 2 格內任意迷霧格窺探真相（Esc 取消）。" : "已取消嗅探。");
       renderAll();
     });
 
@@ -1346,20 +1514,27 @@ window.AbyssSweeper = window.AbyssSweeper || {};
         }
         return;
       }
-      if (!state) return;
       if (e.key === "Escape") {
-        if (!document.getElementById("help-overlay").classList.contains("hidden")) {
-          document.getElementById("help-overlay").classList.add("hidden");
+        if (!document.getElementById("settings-overlay").classList.contains("hidden")) {
+          closeSettings();
           return;
         }
-        if (state.armedItem || state.sniffMode) {
+        if (!document.getElementById("journal-overlay").classList.contains("hidden")) {
+          closeJournal();
+          return;
+        }
+        if (state && (state.armedItem || state.sniffMode)) {
           state.armedItem = null;
           state.sniffMode = false;
-          Renderer.setStatus("已取消瞄准。");
+          setHeroPose("idle");
+          Renderer.setStatus("已取消瞄準。");
           renderAll();
         }
         return;
       }
+      if (!state) return;
+      if (!document.getElementById("settings-overlay").classList.contains("hidden")) return;
+      if (!document.getElementById("journal-overlay").classList.contains("hidden")) return;
 
       if (state.phase !== "explore") return;
       if (CONFIG.FLOORS[state.floorIndex].tutorial && state.tutIntroStep < 3) {
@@ -1392,6 +1567,9 @@ window.AbyssSweeper = window.AbyssSweeper || {};
 
     window.addEventListener("resize", () => {
       if (state) renderAll();
+    });
+    window.addEventListener("orientationchange", () => {
+      setTimeout(() => { if (state) renderAll(); }, 250);
     });
   }
 

@@ -31,21 +31,21 @@ window.AbyssSweeper.Traps = (function () {
     const mods = [];
     if (flagged) {
       mods.push({
-        label: intelSource === "peek" ? "提前探出陷阱：判定大幅放宽" : "提前标记陷阱：判定大幅放宽",
+        label: intelSource === "peek" ? "提前探出陷阱：判定大幅放寬" : "提前標記陷阱：判定大幅放寬",
         good: true
       });
     }
     if (isMisread) {
-      mods.push({ label: "误判标记：慌乱中判定收紧", good: false });
+      mods.push({ label: "誤判標記：慌亂中判定收緊", good: false });
     }
     if (hero.qteBonusPct > 0 && tpl.mode === "qte") {
-      mods.push({ label: `角色/装备安全区 +${hero.qteBonusPct}%`, good: true });
+      mods.push({ label: `角色/裝備安全區 +${hero.qteBonusPct}%`, good: true });
     }
     if (hero.diceBonus > 0 && tpl.mode === "dice") {
-      mods.push({ label: `装备掷骰 +${hero.diceBonus}`, good: true });
+      mods.push({ label: `裝備擲骰 +${hero.diceBonus}`, good: true });
     }
     if (overweight) {
-      mods.push({ label: "背囊超重：闪避变窄 / 掷骰 -1", good: false });
+      mods.push({ label: "背囊超重：閃避變窄 / 擲骰 -1", good: false });
     }
 
     if (!flagged) {
@@ -70,7 +70,7 @@ window.AbyssSweeper.Traps = (function () {
         mods,
         pos: 0,
         dir: 1,
-        speed: isTutorial ? 74 : (92 + depth * 10), // percent per second
+        speed: isTutorial ? 74 : (92 + depth * 10),
         safeStart,
         safeWidth,
         perfectStart,
@@ -151,11 +151,11 @@ window.AbyssSweeper.Traps = (function () {
       const inSafe = p >= active.safeStart && p <= active.safeStart + active.safeWidth;
 
       if (inPerfect) {
-        resolveWith("perfect", "完美闪避！毫发无损，还顺手捡起 1 颗探路石子。");
+        resolveWith("perfect", "完美閃避！毫髮無損，還順手撿起 1 顆探路石子。");
       } else if (inSafe) {
-        resolveWith("pass", "险险避开机关！未受伤害，陷阱已安全失效。");
+        resolveWith("pass", "險險避開機關！未受傷害，陷阱已安全失效。");
       } else {
-        resolveWith("fail", `差了一点！被「${active.trap.name}」击中，受到 ${active.dmg} 点伤害。`);
+        resolveWith("fail", `差了一點！被「${active.trap.name}」擊中，受到 ${active.dmg} 點傷害。`);
       }
     } else if (active.mode === "dice" && !active.rolling) {
       active.rolling = true;
@@ -181,11 +181,11 @@ window.AbyssSweeper.Traps = (function () {
           active.rolling = false;
           const total = active.die1 + active.die2 + active.bonus;
           if (active.die1 + active.die2 >= 11 || total >= active.dc + 3) {
-            resolveWith("perfect", `大成功！（${active.die1}+${active.die2}${active.bonus >= 0 ? "+" + active.bonus : active.bonus}=${total} ≥ DC ${active.dc}）完美拆解并回收 1 颗探路石子！`);
+            resolveWith("perfect", `大成功！（${active.die1}+${active.die2}${active.bonus >= 0 ? "+" + active.bonus : active.bonus}=${total} ≥ DC ${active.dc}）完美拆解並回收 1 顆探路石子！`);
           } else if (total >= active.dc) {
-            resolveWith("pass", `检定通过！（${active.die1}+${active.die2}${active.bonus >= 0 ? "+" + active.bonus : active.bonus}=${total} ≥ DC ${active.dc}）安全脱困。`);
+            resolveWith("pass", `檢定通過！（${active.die1}+${active.die2}${active.bonus >= 0 ? "+" + active.bonus : active.bonus}=${total} ≥ DC ${active.dc}）安全脫困。`);
           } else {
-            resolveWith("fail", `检定失败！（${active.die1}+${active.die2}${active.bonus >= 0 ? "+" + active.bonus : active.bonus}=${total} < DC ${active.dc}）受到 ${active.dmg} 点伤害。`);
+            resolveWith("fail", `檢定失敗！（${active.die1}+${active.die2}${active.bonus >= 0 ? "+" + active.bonus : active.bonus}=${total} < DC ${active.dc}）受到 ${active.dmg} 點傷害。`);
           }
         }
       }, 60);
@@ -195,7 +195,7 @@ window.AbyssSweeper.Traps = (function () {
   function useDisarmKit() {
     if (!active || active.resolved) return false;
     cleanupListeners();
-    resolveWith("perfect", "使用拆解工具直接卡死机括！完美解除陷阱并回收 1 颗探路石子。");
+    resolveWith("perfect", "使用拆解工具直接卡死機括！完美解除陷阱並回收 1 顆探路石子。");
     return true;
   }
 

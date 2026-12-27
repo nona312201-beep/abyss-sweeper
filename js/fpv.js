@@ -5,7 +5,7 @@ window.AbyssSweeper.FPV = (function () {
   // Angles in standard 2D (x = col, y = row): East=0, South=PI/2, West=PI, North=-PI/2
   const FACING_VECS = [
     { dr: -1, dc: 0, angle: -Math.PI / 2, label: "北 N" },
-    { dr: 0,  dc: 1, angle: 0,            label: "东 E" },
+    { dr: 0,  dc: 1, angle: 0,            label: "東 E" },
     { dr: 1,  dc: 0, angle: Math.PI / 2,  label: "南 S" },
     { dr: 0,  dc: -1,angle: Math.PI,      label: "西 W" }
   ];
@@ -442,7 +442,7 @@ window.AbyssSweeper.FPV = (function () {
     ctx.font = "800 11px ui-monospace, Consolas, monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(`第一人称视野 · ${fv.label}`, w * 0.5, py + pillH / 2 + 0.5);
+    ctx.fillText(`第一人稱視野 · ${fv.label}`, w * 0.5, py + pillH / 2 + 0.5);
   }
 
   function drawSpriteGraphic(kind, cx, ceilY, floorY, spH, fade, nowSec) {

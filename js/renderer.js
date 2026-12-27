@@ -54,7 +54,7 @@ window.AbyssSweeper.Renderer = (function () {
               <div class="hero-select-stats">
                 <span>HP ${h.maxHp}</span>
                 <span>ATK ${h.atk}</span>
-                <span>负重 ${h.maxWeight}</span>
+                <span>負重 ${h.maxWeight}</span>
               </div>
               <div class="hero-select-kit">初始行李：${escapeHtml(h.kitSummary)}</div>
             </div>
@@ -109,18 +109,28 @@ window.AbyssSweeper.Renderer = (function () {
       return `<span class="gear-chip" title="${escapeHtml(g.desc)}">${escapeHtml(g.name)}</span>`;
     }).join("");
 
-    // Inventory list
+    // Inventory list (always includes Weight-0 permanent item: 深淵行紀)
     const armedHint = document.getElementById("armed-hint");
     armedHint.classList.toggle("hidden", !armedItem);
 
     const invList = document.getElementById("inventory-list");
-    const entries = Object.entries(inventory).filter(([, qty]) => qty > 0);
-    if (entries.length === 0) {
-      invList.innerHTML = `<div class="inventory-empty">行李包空空如也……去寻找宝箱吧！</div>`;
-      return;
-    }
+    const journalBtnHtml = `
+      <button type="button" class="item-btn item-journal" id="btn-open-journal" title="翻閱冒險紀錄（不佔負重）">
+        <span class="item-icon ctx-journal">誌</span>
+        <div class="item-info">
+          <div class="item-name">深淵行紀</div>
+          <div class="item-desc">翻閱探索紀錄與足跡（點擊展開）</div>
+        </div>
+        <div class="item-meta">
+          <span class="item-qty">${state.stats.steps}步</span>
+          <span>重0</span>
+        </div>
+      </button>
+    `;
 
-    invList.innerHTML = entries.map(([id, qty]) => {
+    const tut = state.tutorialGuide || null;
+    const entries = Object.entries(inventory).filter(([, qty]) => qty > 0);
+    const itemsHtml = entries.map(([id, qty]) => {
       const it = CONFIG.ITEMS[id];
       const usable =
         it.context === "any" ||
@@ -128,11 +138,21 @@ window.AbyssSweeper.Renderer = (function () {
         (phase === "combat" && it.context === "combat") ||
         (phase === "trap" && it.context === "trap");
       const isArmed = armedItem === id;
+      const isTutItem = !!(
+        tut &&
+        tut.target &&
+        tut.target.type === "item" &&
+        tut.target.itemId === id &&
+        phase === "explore"
+      );
+      const pingHtml = isTutItem
+        ? `<span class="tut-item-ping">${escapeHtml(tut.target.label || "點擊使用")}</span>`
+        : "";
       return `
-        <button type="button" class="item-btn${isArmed ? " armed" : ""}" data-item-id="${id}" ${usable ? "" : "disabled"}>
+        <button type="button" class="item-btn${isArmed ? " armed" : ""}${isTutItem ? " tut-highlight" : ""}" data-item-id="${id}" ${usable ? "" : "disabled"}>
           <span class="item-icon ctx-${it.context}">${escapeHtml(it.glyph)}</span>
           <div class="item-info">
-            <div class="item-name">${escapeHtml(it.name)}</div>
+            <div class="item-name">${escapeHtml(it.name)}${pingHtml}</div>
             <div class="item-desc">${escapeHtml(it.desc)}</div>
           </div>
           <div class="item-meta">
@@ -143,7 +163,14 @@ window.AbyssSweeper.Renderer = (function () {
       `;
     }).join("");
 
-    invList.querySelectorAll(".item-btn").forEach((btn) => {
+    invList.innerHTML = journalBtnHtml + (itemsHtml || `<div class="inventory-empty">其他補給用完了……去尋找寶箱吧！</div>`);
+
+    const jBtn = document.getElementById("btn-open-journal");
+    if (jBtn && handlers.onOpenJournal) {
+      jBtn.addEventListener("click", handlers.onOpenJournal);
+    }
+
+    invList.querySelectorAll(".item-btn[data-item-id]").forEach((btn) => {
       btn.addEventListener("click", () => handlers.onUseItem(btn.dataset.itemId));
     });
   }
@@ -155,7 +182,13 @@ window.AbyssSweeper.Renderer = (function () {
     stage.classList.remove("fx-hit", "fx-heal", "fx-loot");
     void stage.offsetWidth;
     stage.classList.add(cls);
+    const hpText = document.getElementById("hp-text");
+    if (hpText) hpText.classList.remove("hp-hit-pop");
     if (type === "hit") {
+      if (hpText) {
+        void hpText.offsetWidth;
+        hpText.classList.add("hp-hit-pop");
+      }
       const boardHit = document.getElementById("board-hit-fx");
       if (boardHit) {
         boardHit.classList.remove("fx-on");
@@ -202,12 +235,14 @@ window.AbyssSweeper.Renderer = (function () {
     const vp = document.getElementById("board-viewport");
     const cols = grid[0].length;
     const rows = grid.length;
-    const availW = Math.max(280, vp.clientWidth - 96);
-    const availH = Math.max(250, vp.clientHeight - 92);
+    const compact = window.matchMedia("(orientation: landscape) and (max-height: 540px)").matches;
+    const availW = compact ? Math.max(160, vp.clientWidth - 40) : Math.max(280, vp.clientWidth - 96);
+    const availH = compact ? Math.max(140, vp.clientHeight - 44) : Math.max(250, vp.clientHeight - 92);
     const byW = Math.floor((availW - (cols - 1) * 2) / cols);
     const byH = Math.floor((availH - (rows - 1) * 2) / rows);
-    const maxCap = cols <= 7 && rows <= 4 ? 66 : 50;
-    return Math.max(32, Math.min(maxCap, Math.min(byW, byH)));
+    const maxCap = cols <= 7 && rows <= 4 ? 68 : 54;
+    const minCap = compact ? 20 : 32;
+    return Math.max(minCap, Math.min(maxCap, Math.min(byW, byH)));
   }
 
   let speechTimer = null;
@@ -246,9 +281,9 @@ window.AbyssSweeper.Renderer = (function () {
     document.getElementById("floor-code").textContent = cfg.code;
     document.getElementById("floor-name").textContent = cfg.name;
     document.getElementById("floor-counts").innerHTML = `
-      <span class="cnt-red">剩余怪物 ${counts.monsters}</span>
+      <span class="cnt-red">剩餘魔物 ${counts.monsters}</span>
       <span class="cnt-blue">陷阱 ${counts.traps}</span>
-      <span class="cnt-gold">宝箱 ${counts.chests}</span>
+      <span class="cnt-gold">寶箱 ${counts.chests}</span>
       ${cfg.tutorial ? "" : `<span class="cnt-surprise${(state.floorSurprises || 0) === 0 ? " perfect" : ""}">意外遭遇 ${state.floorSurprises || 0}</span>`}
     `;
 
@@ -268,7 +303,7 @@ window.AbyssSweeper.Renderer = (function () {
       const showSys = !!(tut && tut.sysText && state.phase === "explore" && !state.isWalking && !state.mapLowered);
       sysCard.classList.toggle("hidden", !showSys);
       if (showSys) {
-        document.getElementById("tut-sys-tag").textContent = tut.sysTag || "系统提示";
+        document.getElementById("tut-sys-tag").textContent = tut.sysTag || "系統提示";
         document.getElementById("tut-sys-text").textContent = tut.sysText;
         const actEl = document.getElementById("tut-sys-actions");
         if (tut.nextLabel) {
@@ -284,18 +319,19 @@ window.AbyssSweeper.Renderer = (function () {
     if (mapToggleBtn) {
       mapToggleBtn.classList.toggle("active", !!state.mapLowered);
       mapToggleBtn.innerHTML = state.mapLowered
-        ? `举起地图 <span class="kbd">M</span>`
-        : `收起地图 <span class="kbd">M</span>`;
+        ? `舉起地圖 <span class="kbd">M</span>`
+        : `收起地圖 <span class="kbd">M</span>`;
     }
 
-    const shouldLowerMap = !!state.mapLowered || !!state.isWalking || state.phase !== "explore";
+    const autoLower = !state.prefs || state.prefs.autoLowerMap !== false;
+    const shouldLowerMap = !!state.mapLowered || (autoLower && !!state.isWalking) || state.phase !== "explore";
     const showFpvControls = !!state.mapLowered && !state.isWalking && state.phase === "explore";
     const sheetEl = document.getElementById("held-map-sheet");
     const fpvCtrlEl = document.getElementById("fpv-controls");
     if (sheetEl) sheetEl.classList.toggle("lowered", shouldLowerMap);
     if (fpvCtrlEl) fpvCtrlEl.classList.toggle("hidden", !showFpvControls);
 
-    const facingNames = ["北 N", "东 E", "南 S", "西 W"];
+    const facingNames = ["北 N", "東 E", "南 S", "西 W"];
     const facingEl = document.getElementById("facing-readout");
     if (facingEl) facingEl.textContent = `朝向：${facingNames[((state.facing || 0) % 4 + 4) % 4]}`;
 
@@ -318,7 +354,7 @@ window.AbyssSweeper.Renderer = (function () {
       for (let c = 0; c < cols; c++) {
         const t = grid[r][c];
         if (t.isWall) {
-          fragments.push(`<div class="tile tile-wall" aria-label="墙"></div>`);
+          fragments.push(`<div class="tile tile-wall" aria-label="牆"></div>`);
           continue;
         }
 
@@ -338,11 +374,11 @@ window.AbyssSweeper.Renderer = (function () {
           }
 
           if (t.flag === "monster") {
-            inner = `<span class="flag-badge flag-monster" title="标记：怪物">怪</span>`;
+            inner = `<span class="flag-badge flag-monster" title="標記：魔物">怪</span>`;
           } else if (t.flag === "trap") {
-            inner = `<span class="flag-badge flag-trap" title="标记：陷阱">陷</span>`;
+            inner = `<span class="flag-badge flag-trap" title="標記：陷阱">陷</span>`;
           } else if (t.flag === "chest") {
-            inner = `<span class="flag-badge flag-chest" title="标记：宝箱">箱</span>`;
+            inner = `<span class="flag-badge flag-chest" title="標記：寶箱">箱</span>`;
           }
         } else if (!t.revealed && t.peeked) {
           classes.push("tile-revealed", "tile-peeked");
@@ -356,10 +392,10 @@ window.AbyssSweeper.Renderer = (function () {
             classes.push("tile-just-revealed");
             styleAttr = ` style="--reveal-delay:${Math.round(e.delay - elapsed)}ms"`;
           }
-          if (t.content === "monster" && !t.cleared) inner = `<span class="peek-badge peek-monster" title="已侦破魔物：踏入自动触发先手偷袭">怪</span>`;
-          else if (t.content === "trap" && !t.cleared) inner = `<span class="peek-badge peek-trap" title="已侦破陷阱：踏入自动放宽判定">陷</span>`;
-          else if (t.content === "chest" && !t.cleared) inner = `<span class="peek-badge peek-chest" title="已侦破宝箱">箱</span>`;
-          else if (t.content === "stairs") inner = `<span class="peek-badge peek-stairs" title="向上阶梯">梯</span>`;
+          if (t.content === "monster" && !t.cleared) inner = `<span class="peek-badge peek-monster" title="已偵破魔物：踏入自動觸發先手偷襲">怪</span>`;
+          else if (t.content === "trap" && !t.cleared) inner = `<span class="peek-badge peek-trap" title="已偵破陷阱：踏入自動放寬判定">陷</span>`;
+          else if (t.content === "chest" && !t.cleared) inner = `<span class="peek-badge peek-chest" title="已偵破寶箱">箱</span>`;
+          else if (t.content === "stairs") inner = `<span class="peek-badge peek-stairs" title="向上階梯">梯</span>`;
           else inner = `<span class="peek-badge peek-safe" title="安全空地">安</span>`;
         } else {
           classes.push("tile-revealed");
@@ -404,7 +440,7 @@ window.AbyssSweeper.Renderer = (function () {
             const clearedLabelMap = { monster: "怪", trap: "陷", chest: "箱" };
             const lbl = clearedLabelMap[t.content];
             if (lbl) {
-              inner += `<span class="tile-cleared-label" title="此处原本是「${lbl}」（已处理）">${lbl}</span>`;
+              inner += `<span class="tile-cleared-label" title="此處原本是「${lbl}」（已處理）">${lbl}</span>`;
             }
           }
         }
@@ -419,7 +455,7 @@ window.AbyssSweeper.Renderer = (function () {
         );
         if (isTutTile) {
           classes.push("tut-highlight");
-          inner += `<span class="tut-ping">${escapeHtml(tut.target.label || "点这里")}</span>`;
+          inner += `<span class="tut-ping">${escapeHtml(tut.target.label || "點這裡")}</span>`;
         }
 
         fragments.push(
@@ -433,12 +469,53 @@ window.AbyssSweeper.Renderer = (function () {
     gridEl.querySelectorAll(".tile[data-r]").forEach((el) => {
       const r = Number(el.dataset.r);
       const c = Number(el.dataset.c);
+      let lpTimer = null;
+      let lpFired = false;
+      let startX = 0;
+      let startY = 0;
+
+      const clearLp = () => {
+        if (lpTimer !== null) {
+          clearTimeout(lpTimer);
+          lpTimer = null;
+        }
+      };
+
+      el.addEventListener("pointerdown", (e) => {
+        if (e.pointerType === "mouse") return;
+        lpFired = false;
+        startX = e.clientX;
+        startY = e.clientY;
+        clearLp();
+        lpTimer = setTimeout(() => {
+          lpFired = true;
+          lpTimer = null;
+          if (navigator.vibrate) navigator.vibrate(15);
+          handlers.onTileRightClick(r, c);
+        }, 420);
+      });
+      el.addEventListener("pointermove", (e) => {
+        if (lpTimer === null) return;
+        if (Math.hypot(e.clientX - startX, e.clientY - startY) > 8) clearLp();
+      });
+      el.addEventListener("pointerup", clearLp);
+      el.addEventListener("pointercancel", clearLp);
+      el.addEventListener("pointerleave", clearLp);
+
       el.addEventListener("click", (e) => {
+        if (lpFired) {
+          lpFired = false;
+          return;
+        }
         if (e.button !== 0) return;
         handlers.onTileClick(r, c);
       });
       el.addEventListener("contextmenu", (e) => {
         e.preventDefault();
+        if (lpFired || lpTimer !== null) {
+          clearLp();
+          return;
+        }
         handlers.onTileRightClick(r, c);
       });
     });
@@ -452,8 +529,8 @@ window.AbyssSweeper.Renderer = (function () {
       const dx = state.stairs.c - playerPos.c;
       const dir =
         (dy < 0 ? "北" : dy > 0 ? "南" : "") +
-        (dx < 0 ? "西" : dx > 0 ? "东" : "");
-      compass.textContent = distStairs === 0 ? "正踩在向上阶梯！" : `阶梯方位：${dir || "脚下"} · 约${distStairs}格`;
+        (dx < 0 ? "西" : dx > 0 ? "東" : "");
+      compass.textContent = distStairs === 0 ? "正踩在向上階梯！" : `階梯方位：${dir || "腳下"} · 約${distStairs}格`;
       compass.classList.remove("hidden");
     } else {
       compass.classList.add("hidden");
@@ -463,22 +540,27 @@ window.AbyssSweeper.Renderer = (function () {
   function renderSenseAndLog(state) {
     const t = state.grid[state.playerPos.r][state.playerPos.c];
     const senseCard = document.getElementById("current-sense-card");
-    const parts = [];
-    if (t.monsterCount > 0) parts.push(`闻到 <strong style="color:var(--accent-red)">${t.monsterCount}</strong> 处魔物血腥气`);
-    if (t.trapCount > 0) parts.push(`听到 <strong style="color:var(--accent-blue)">${t.trapCount}</strong> 处机括轻响`);
-    if (t.hasChestNearby) parts.push(`察觉附近有 <strong style="color:#9E6E32">宝箱微光 ✦</strong>`);
+    if (senseCard) {
+      const parts = [];
+      if (t.monsterCount > 0) parts.push(`聞到 <strong style="color:var(--accent-red)">${t.monsterCount}</strong> 處魔物血腥氣`);
+      if (t.trapCount > 0) parts.push(`聽到 <strong style="color:var(--accent-blue)">${t.trapCount}</strong> 處機括輕響`);
+      if (t.hasChestNearby) parts.push(`察覺附近有 <strong style="color:#9E6E32">寶箱微光 ✦</strong>`);
 
-    if (parts.length === 0) {
-      senseCard.innerHTML = `周围八格寂静无声，暂时十分安全。`;
-    } else {
-      senseCard.innerHTML = `当前格感官：<br>${parts.join("，")}。`;
+      if (parts.length === 0) {
+        senseCard.innerHTML = `目前格感官：周圍八格寂靜無聲，暫時十分安全。`;
+      } else {
+        senseCard.innerHTML = `目前格感官：${parts.join("，")}。`;
+      }
     }
 
-    document.getElementById("step-count").textContent = `${state.stats.steps} 步`;
+    const stepEl = document.getElementById("step-count");
+    if (stepEl) stepEl.textContent = `${state.stats.steps} 步`;
     const logEl = document.getElementById("field-log");
-    logEl.innerHTML = state.log.map((entry) =>
-      `<div class="log-entry tone-${entry.tone || "normal"}">${escapeHtml(entry.text)}</div>`
-    ).join("");
+    if (logEl) {
+      logEl.innerHTML = state.log.map((entry) =>
+        `<div class="log-entry tone-${entry.tone || "normal"}">${escapeHtml(entry.text)}</div>`
+      ).join("");
+    }
   }
 
   function setStatus(text) {
@@ -499,18 +581,18 @@ window.AbyssSweeper.Renderer = (function () {
           <div class="event-type-tag">COMBAT // 遭遇魔物</div>
           <h3 class="event-title">${escapeHtml(enemy.name)}</h3>
         </div>
-        ${ambush ? `<span class="event-bonus-tag">${combatState.intelSource === "peek" ? "已侦破 · 先手偷袭!" : "先手偷袭!"}</span>` : combatState.misread ? `<span class="event-bonus-tag">误判 · 敌人抢攻!</span>` : `<span class="event-bonus-tag" style="background:var(--accent-blue)">回合 ${combatState.turn}</span>`}
+        ${ambush ? `<span class="event-bonus-tag">${combatState.intelSource === "peek" ? "已偵破 · 先手偷襲!" : "先手偷襲!"}</span>` : combatState.misread ? `<span class="event-bonus-tag">誤判 · 敵人搶攻!</span>` : `<span class="event-bonus-tag" style="background:var(--accent-blue)">回合 ${combatState.turn}</span>`}
       </div>
       <div class="event-body">
         <div class="combat-stage">
           <div class="enemy-art-box${enemyHitFx ? " hit" : ""}">
             <img src="${enemy.image}" alt="${escapeHtml(enemy.name)}" />
-            ${enemy.elite ? `<span class="enemy-elite-badge">强敌</span>` : ""}
+            ${enemy.elite ? `<span class="enemy-elite-badge">強敵</span>` : ""}
           </div>
           <div class="enemy-stats">
             <div class="meter">
               <div class="meter-label">
-                <span>敌人 HP</span>
+                <span>敵人 HP</span>
                 <strong>${enemy.hp} / ${enemy.maxHp}</strong>
               </div>
               <div class="meter-track">
@@ -518,26 +600,26 @@ window.AbyssSweeper.Renderer = (function () {
               </div>
             </div>
             <div class="intent-box${intent.type === "stunned" ? " stunned" : ""}">
-              下次意图：${escapeHtml(intent.label)}${intent.dmg > 0 ? ` (${intent.dmg}伤)` : ""}
+              下次意圖：${escapeHtml(intent.label)}${intent.dmg > 0 ? ` (${intent.dmg}傷)` : ""}
             </div>
             <div class="combat-feedback">${escapeHtml(feedback)}</div>
           </div>
         </div>
         <div class="event-actions">
           <button type="button" class="action-btn primary" id="cb-attack" ${busy ? "disabled" : ""}>
-            挥击
-            <small>造成约 ${Math.max(1, hero.atk - (intent.type === "guard" ? 1 : 0))} 伤害</small>
+            揮擊
+            <small>造成約 ${Math.max(1, hero.atk - (intent.type === "guard" ? 1 : 0))} 傷害</small>
           </button>
           <button type="button" class="action-btn blue" id="cb-block" ${busy ? "disabled" : ""}>
-            举包格挡
-            <small>减伤${Math.round((0.65 + (hero.blockBonus || 0)) * 100)}% + 反震2</small>
+            舉包格擋
+            <small>減傷${Math.round((0.65 + (hero.blockBonus || 0)) * 100)}% + 反震2</small>
           </button>
           <button type="button" class="action-btn" id="cb-flee" ${busy ? "disabled" : ""}>
-            尝试撤退
+            嘗試撤退
             <small>成功率 ${fleePct}%</small>
           </button>
         </div>
-        <div class="combat-hint-note">提示：可直接点击左侧行李包里的火焰瓶、烟雾弹或治疗药水！</div>
+        <div class="combat-hint-note">提示：可直接點擊左側行李包裡的火焰瓶、煙霧彈或治療藥水！</div>
       </div>
     `;
 
@@ -565,9 +647,9 @@ window.AbyssSweeper.Renderer = (function () {
             <div id="qte-cursor" class="qte-cursor" style="left:${trapState.pos.toFixed(1)}%"></div>
           </div>
           <div class="qte-legend">
-            <span>蓝区：安全避开</span>
-            <span>金区：完美拆解 +1探路石子</span>
-            <span>失败伤害：${trapState.dmg}</span>
+            <span>藍區：安全避開</span>
+            <span>金區：完美拆解 +1探路石子</span>
+            <span>失敗傷害：${trapState.dmg}</span>
           </div>
         </div>
       `;
@@ -579,7 +661,7 @@ window.AbyssSweeper.Renderer = (function () {
             <div id="die-face-2" class="die-face${trapState.rolling ? " rolling" : ""}">${trapState.die2}</div>
           </div>
           <div class="dice-math">
-            目标检定：<strong>DC ${trapState.dc}</strong> · 修正：<strong>${trapState.bonus >= 0 ? "+" + trapState.bonus : trapState.bonus}</strong> · 失败受 <strong>${trapState.dmg}</strong> 伤
+            目標檢定：<strong>DC ${trapState.dc}</strong> · 修正：<strong>${trapState.bonus >= 0 ? "+" + trapState.bonus : trapState.bonus}</strong> · 失敗受 <strong>${trapState.dmg}</strong> 傷
           </div>
         </div>
       `;
@@ -590,15 +672,15 @@ window.AbyssSweeper.Renderer = (function () {
       actionsHtml = `
         <div class="combat-feedback trap-result result-${trapState.resultTier}" style="border-left-color:${trapState.resultTier === "fail" ? "var(--accent-red)" : "var(--accent-gold)"}">${escapeHtml(trapState.resultText)}</div>
         <div class="event-actions one-col">
-          <button type="button" class="action-btn gold" id="trap-confirm">继续探索</button>
+          <button type="button" class="action-btn gold" id="trap-confirm">繼續探索</button>
         </div>
       `;
     } else {
       actionsHtml = `
         <div class="event-actions ${hasDisarmKit ? "two-col" : "one-col"}">
           <button type="button" class="action-btn primary" id="trap-trigger" ${trapState.rolling ? "disabled" : ""}>
-            ${trapState.mode === "qte" ? "判定！ (Space)" : "掷骰判定 2D6 (Space)"}
-            <small>${trapState.mode === "qte" ? "停在蓝区或金区" : "投出不低于 DC 即可通过"}</small>
+            ${trapState.mode === "qte" ? "判定！ (Space)" : "擲骰判定 2D6 (Space)"}
+            <small>${trapState.mode === "qte" ? "停在藍區或金區" : "投出不低於 DC 即可通過"}</small>
           </button>
           ${hasDisarmKit ? `
           <button type="button" class="action-btn gold" id="trap-disarm">
@@ -612,10 +694,10 @@ window.AbyssSweeper.Renderer = (function () {
     card.innerHTML = `
       <div class="event-head head-trap">
         <div>
-          <div class="event-type-tag">TRAP JUDGEMENT // 机关判定</div>
+          <div class="event-type-tag">TRAP JUDGEMENT // 機關判定</div>
           <h3 class="event-title">${escapeHtml(trapState.trap.name)}</h3>
         </div>
-        ${trapState.flagged ? `<span class="event-bonus-tag tag-blue">${trapState.intelSource === "peek" ? "已侦破 · 谨慎拆解!" : "提前标记 · 谨慎拆解!"}</span>` : trapState.misread ? `<span class="event-bonus-tag">误判触发 · 判定收紧!</span>` : `<span class="event-bonus-tag">意外触发</span>`}
+        ${trapState.flagged ? `<span class="event-bonus-tag tag-blue">${trapState.intelSource === "peek" ? "已偵破 · 謹慎拆解!" : "提前標記 · 謹慎拆解!"}</span>` : trapState.misread ? `<span class="event-bonus-tag">誤判觸發 · 判定收緊!</span>` : `<span class="event-bonus-tag">意外觸發</span>`}
       </div>
       <div class="event-body">
         <div style="font-size:12.5px;line-height:1.45">${escapeHtml(trapState.trap.desc)}</div>
@@ -642,10 +724,10 @@ window.AbyssSweeper.Renderer = (function () {
     card.innerHTML = `
       <div class="event-head head-chest">
         <div>
-          <div class="event-type-tag">CHEST FOUND // 队友遗落补给</div>
-          <h3 class="event-title">打开了深渊宝箱</h3>
+          <div class="event-type-tag">CHEST FOUND // 隊友遺落補給</div>
+          <h3 class="event-title">打開了深淵寶箱</h3>
         </div>
-        <span class="event-bonus-tag tag-gold">${loot.kind === "gear" ? "永久装备" : "补给道具"}</span>
+        <span class="event-bonus-tag tag-gold">${loot.kind === "gear" ? "永久裝備" : "補給道具"}</span>
       </div>
       <div class="event-body">
         <div class="loot-box">
@@ -655,7 +737,7 @@ window.AbyssSweeper.Renderer = (function () {
             <div class="loot-desc">${escapeHtml(loot.desc)}</div>
           </div>
         </div>
-        ${overweightAfter ? `<div class="combat-feedback" style="border-left-color:var(--accent-red)">提醒：收下后背囊将超过负重上限，记得适时消耗道具减轻负担！</div>` : ""}
+        ${overweightAfter ? `<div class="combat-feedback" style="border-left-color:var(--accent-red)">提醒：收下後背囊將超過負重上限，記得適時消耗道具減輕負擔！</div>` : ""}
         <div class="party-note">${escapeHtml(note)}</div>
         <div class="event-actions one-col">
           <button type="button" class="action-btn gold" id="chest-ok">收入背囊</button>
@@ -671,15 +753,15 @@ window.AbyssSweeper.Renderer = (function () {
     const ov = document.getElementById("event-overlay");
     const card = document.getElementById("event-card");
     card.dataset.kind = "stairs";
-    const heading = nextCfg ? `前往 ${nextCfg.code} · ${nextCfg.name}` : "踏上地面 · 重见天光！";
+    const heading = nextCfg ? `前往 ${nextCfg.code} · ${nextCfg.name}` : "踏上地面 · 重見天光！";
     const desc = nextCfg
-      ? "你找到了通往上一层的石阶。你可以立刻向上攀登，也可以留在这一层继续搜刮宝箱。"
-      : "上方传来微弱的阳光与队友的呼喊！这一步就是逃出深渊的终点！";
+      ? "你找到了通往上一層的石階。你可以立刻向上攀登，也可以留在這一層繼續搜刮寶箱。"
+      : "上方傳來微弱的陽光與隊友的呼喊！這一步就是逃出深淵的終點！";
 
     card.innerHTML = `
       <div class="event-head head-stairs">
         <div>
-          <div class="event-type-tag">${floorCfg.code} // 向上阶梯</div>
+          <div class="event-type-tag">${floorCfg.code} // 向上階梯</div>
           <h3 class="event-title">${escapeHtml(heading)}</h3>
         </div>
         <span class="event-bonus-tag tag-gold">出口</span>
@@ -687,8 +769,8 @@ window.AbyssSweeper.Renderer = (function () {
       <div class="event-body">
         <div class="combat-feedback" style="border-left-color:var(--accent-gold)">${escapeHtml(desc)}</div>
         <div class="event-actions two-col">
-          <button type="button" class="action-btn gold" id="stairs-go">${nextCfg ? "向上攀登" : "逃出深渊！"}</button>
-          <button type="button" class="action-btn" id="stairs-stay">继续探索本层</button>
+          <button type="button" class="action-btn gold" id="stairs-go">${nextCfg ? "向上攀登" : "逃出深淵！"}</button>
+          <button type="button" class="action-btn" id="stairs-stay">繼續探索本層</button>
         </div>
       </div>
     `;
@@ -709,7 +791,7 @@ window.AbyssSweeper.Renderer = (function () {
     document.getElementById("story-title").textContent = slide.title;
     document.getElementById("story-text").textContent = slide.text;
     document.getElementById("story-step-pill").textContent = `${index + 1} / ${total}`;
-    document.getElementById("btn-story-next").textContent = index + 1 >= total ? (slide.finishLabel || "进入迷宫 ›") : "继续 ›";
+    document.getElementById("btn-story-next").textContent = index + 1 >= total ? (slide.finishLabel || "進入迷宮 ›") : "繼續 ›";
     ov.classList.remove("hidden");
     const cardEl = ov.querySelector(".story-card");
     if (cardEl) {
@@ -726,17 +808,17 @@ window.AbyssSweeper.Renderer = (function () {
   function showEndModal(victory, state) {
     const ov = document.getElementById("end-overlay");
     document.getElementById("end-img").setAttribute("src", victory ? "assets/story-victory.jpg" : "assets/story-defeat.jpg");
-    document.getElementById("end-eyebrow").textContent = victory ? "ESCAPE COMPLETE // 逃生成功" : "SIGNAL LOST // 倒在深渊";
+    document.getElementById("end-eyebrow").textContent = victory ? "ESCAPE COMPLETE // 逃生成功" : "SIGNAL LOST // 倒在深淵";
     document.getElementById("end-title").textContent = victory ? `${state.hero.name} 重返地面！` : `${state.hero.name} 力竭倒下了……`;
     document.getElementById("end-desc").textContent = victory
-      ? `背着沉甸甸的团队行李，${state.hero.name} 凭着兽人的直觉与智慧从最深渊一路突围而出！队友们冲上来接住了你。`
-      : `在 ${CONFIG.FLOORS[state.floorIndex].code}「${CONFIG.FLOORS[state.floorIndex].name}」失去了意识。下一次记得多用右键标记和探路道具！`;
+      ? `背著沉甸甸的團隊行李，${state.hero.name} 憑著獸人的直覺與智慧從最深淵一路突圍而出！隊友們衝上來接住了你。`
+      : `在 ${CONFIG.FLOORS[state.floorIndex].code}「${CONFIG.FLOORS[state.floorIndex].name}」失去了意識。下一次記得多用右鍵標記和探路道具！`;
 
     document.getElementById("end-stats").innerHTML = `
-      <div class="end-stat-box"><strong>${CONFIG.FLOORS[state.floorIndex].code}</strong><span>抵达楼层</span></div>
-      <div class="end-stat-box"><strong>${state.stats.kills}</strong><span>讨伐魔物</span></div>
+      <div class="end-stat-box"><strong>${CONFIG.FLOORS[state.floorIndex].code}</strong><span>抵達樓層</span></div>
+      <div class="end-stat-box"><strong>${state.stats.kills}</strong><span>討伐魔物</span></div>
       <div class="end-stat-box"><strong>${state.stats.disarms}</strong><span>解除陷阱</span></div>
-      <div class="end-stat-box"><strong>${state.stats.chests}</strong><span>开启宝箱</span></div>
+      <div class="end-stat-box"><strong>${state.stats.chests}</strong><span>開啟寶箱</span></div>
     `;
     ov.classList.remove("hidden");
   }
