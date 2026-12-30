@@ -1,7 +1,6 @@
 window.AbyssSweeper = window.AbyssSweeper || {};
 
 window.AbyssSweeper.Dungeon = (function () {
-  const { CONFIG } = window.AbyssSweeper;
   const DIRS_4 = [
     [-1, 0], [1, 0], [0, -1], [0, 1]
   ];
@@ -10,6 +9,9 @@ window.AbyssSweeper.Dungeon = (function () {
     [0, -1],           [0, 1],
     [1, -1],  [1, 0],  [1, 1]
   ];
+
+  function getConfig() { return window.AbyssSweeper.CONFIG; }
+  function getEnemiesData() { return window.AbyssSweeper.ENEMIES_DATA; }
 
   function randInt(min, max) {
     return Math.floor(Math.random() * (max - min + 1)) + min;
@@ -37,13 +39,18 @@ window.AbyssSweeper.Dungeon = (function () {
       isWall: !!isWall,
       revealed: false,
       peeked: false,
-      content: "empty", // empty | monster | trap | chest | stairs
+      content: "empty", // empty | monster | trap | chest | stairs | event | lever | spore | stele
       cleared: false,
       flag: null,       // null | monster | trap | chest
       monsterCount: 0,
       trapCount: 0,
       hasChestNearby: false,
-      entityId: null    // specific enemy or trap template id
+      hasLandmarkNearby: false,
+      sporeObscured: false,
+      purified: false,
+      entityId: null,
+      bossId: null,
+      bossCleared: false
     };
   }
 
@@ -69,25 +76,28 @@ window.AbyssSweeper.Dungeon = (function () {
     return dist;
   }
 
-  function pickEnemyId(floorIndex) {
-    const depth = Math.max(0, floorIndex - 1);
-    const roll = Math.random();
-    if (depth === 0) {
-      return roll < 0.55 ? "slime" : "bat";
+  function pickEnemyId(act) {
+    const pool = (getEnemiesData().ACT_POOLS[act]) || getEnemiesData().ACT_POOLS[1];
+    const sum = pool.reduce((a, b) => a + b.w, 0);
+    let r = Math.random() * sum;
+    for (const row of pool) {
+      r -= row.w;
+      if (r <= 0) return row.id;
     }
-    if (depth === 1) {
-      if (roll < 0.22) return "slime";
-      if (roll < 0.6) return "bat";
-      return "sentinel";
-    }
-    if (roll < 0.2) return "bat";
-    if (roll < 0.65) return "sentinel";
-    return "stalker";
+    return pool[0].id;
   }
 
-  function pickTrapId() {
-    const keys = Object.keys(CONFIG.TRAPS);
-    return keys[randInt(0, keys.length - 1)];
+  function pickTrapId(act) {
+    const traps = getConfig().TRAPS;
+    const eligible = Object.values(traps).filter((t) => (t.minAct || 0) <= act);
+    if (eligible.length === 0) return "rocks";
+    // Slightly favor traps newly unlocked in current act for fresh flavor
+    const weighted = [];
+    for (const t of eligible) {
+      const w = t.minAct === act ? 3 : 2;
+      for (let i = 0; i < w; i++) weighted.push(t.id);
+    }
+    return weighted[randInt(0, weighted.length - 1)];
   }
 
   function buildCandidateLayout(cfg) {
@@ -99,7 +109,6 @@ window.AbyssSweeper.Dungeon = (function () {
     const startR = rows - 1;
     const startC = 0;
 
-    // Sprinkle architectural pillars & wall chunks so dungeon forms loops & forks
     const targetWalls = Math.floor(rows * cols * wallRatio);
     let placed = 0;
     let attempts = 0;
@@ -107,15 +116,12 @@ window.AbyssSweeper.Dungeon = (function () {
       attempts++;
       const r = randInt(0, rows - 1);
       const c = randInt(0, cols - 1);
-      // Keep starting pocket open
       if (r >= startR - 1 && c <= startC + 1) continue;
       if (grid[r][c].isWall) continue;
 
-      // Avoid huge solid 2x2 blocks that feel clunky
       grid[r][c].isWall = true;
       placed++;
 
-      // Occasionally extend by 1 orthogonal wall to form crisp corridor segments
       if (placed < targetWalls && Math.random() < 0.42) {
         const [dr, dc] = DIRS_4[randInt(0, 3)];
         const nr = r + dr;
@@ -131,7 +137,6 @@ window.AbyssSweeper.Dungeon = (function () {
       }
     }
 
-    // Ensure at least 2 orthogonal neighbors of start are floor
     grid[startR][startC].isWall = false;
     grid[startR - 1][startC].isWall = false;
     grid[startR][startC + 1].isWall = false;
@@ -151,7 +156,6 @@ window.AbyssSweeper.Dungeon = (function () {
               farthest = { r, c, d: dist[r][c] };
             }
           } else {
-            // Convert isolated pockets into solid walls
             grid[r][c].isWall = true;
           }
         }
@@ -159,7 +163,7 @@ window.AbyssSweeper.Dungeon = (function () {
     }
 
     const minStairsDist = Math.max(7, Math.floor((rows + cols) * 0.45));
-    const ok = reachableCount >= Math.floor(rows * cols * 0.65) &&
+    const ok = reachableCount >= Math.floor(rows * cols * 0.64) &&
                reachableCount / Math.max(1, totalFloors) >= 0.8 &&
                farthest.d >= minStairsDist;
 
@@ -169,6 +173,18 @@ window.AbyssSweeper.Dungeon = (function () {
   function recomputeHints(grid) {
     const rows = grid.length;
     const cols = grid[0].length;
+
+    // Collect active spore pod positions
+    const activeSpores = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const t = grid[r][c];
+        if (!t.isWall && t.content === "spore" && !t.cleared) {
+          activeSpores.push([r, c]);
+        }
+      }
+    }
+
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const t = grid[r][c];
@@ -176,6 +192,8 @@ window.AbyssSweeper.Dungeon = (function () {
         let m = 0;
         let tr = 0;
         let ch = false;
+        let lm = false;
+
         for (const [dr, dc] of DIRS_8) {
           const nr = r + dr;
           const nc = c + dc;
@@ -185,31 +203,42 @@ window.AbyssSweeper.Dungeon = (function () {
           if (nb.content === "monster") m++;
           else if (nb.content === "trap") tr++;
           else if (nb.content === "chest") ch = true;
+          else if (nb.content === "event" || nb.content === "lever" || nb.content === "stele" || nb.content === "spore") {
+            lm = true;
+          }
         }
         t.monsterCount = m;
         t.trapCount = tr;
         t.hasChestNearby = ch;
+        t.hasLandmarkNearby = lm;
+
+        // Check if within 3x3 aura of any active spore pod (unless purified by mist sachet)
+        if (t.purified) {
+          t.sporeObscured = false;
+        } else {
+          let obscured = false;
+          for (const [sr, sc] of activeSpores) {
+            if (Math.abs(r - sr) <= 1 && Math.abs(c - sc) <= 1 && !(r === sr && c === sc)) {
+              obscured = true;
+              break;
+            }
+          }
+          t.sporeObscured = obscured;
+        }
       }
     }
   }
 
   function buildTutorialFloor(cfg) {
-    // Deterministic 7x3 linear single-corridor tutorial:
-    // Row 0: walls
-    // Row 1: (1,0) start -> (1,1) chest -> (1,2) safe -> (1,3) trap -> (1,4) safe -> (1,5) slime -> (1,6) stairs
-    // Row 2: walls
     const grid = Array.from({ length: 3 }, (_, r) =>
       Array.from({ length: 7 }, (_, c) => makeTile(r, c, r !== 1))
     );
 
     grid[1][1].content = "chest";
-
     grid[1][3].content = "trap";
     grid[1][3].entityId = "rocks";
-
     grid[1][5].content = "monster";
     grid[1][5].entityId = "slime";
-
     grid[1][6].content = "stairs";
 
     recomputeHints(grid);
@@ -219,15 +248,17 @@ window.AbyssSweeper.Dungeon = (function () {
       grid,
       start: { r: 1, c: 0 },
       stairs: { r: 1, c: 6 },
-      cfg
+      cfg,
+      locks: { leversTotal: 0, leversDone: 0, stelesTotal: 0, stelesDone: 0, sporesTotal: 0, sporesDone: 0 }
     };
   }
 
   function generateFloor(floorIndex) {
-    const cfg = CONFIG.FLOORS[floorIndex];
+    const cfg = getConfig().FLOORS[floorIndex];
     if (cfg.tutorial) {
       return buildTutorialFloor(cfg);
     }
+
     let candidate = null;
     for (let tries = 0; tries < 40; tries++) {
       const res = buildCandidateLayout(cfg);
@@ -242,7 +273,6 @@ window.AbyssSweeper.Dungeon = (function () {
     const rows = grid.length;
     const cols = grid[0].length;
 
-    // Pick stairs from top farthest reachable tiles for variety
     const farCandidates = [];
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
@@ -255,8 +285,11 @@ window.AbyssSweeper.Dungeon = (function () {
       ? farCandidates[randInt(0, farCandidates.length - 1)]
       : grid[farthest.r][farthest.c];
     stairsTile.content = "stairs";
+    if (cfg.bossId) {
+      stairsTile.bossId = cfg.bossId;
+      stairsTile.bossCleared = false;
+    }
 
-    // Guaranteed safe foothold around start so turn 1 always yields useful clues
     const safeZone = new Set();
     safeZone.add(`${start.r},${start.c}`);
     for (const [dr, dc] of DIRS_4) {
@@ -268,36 +301,84 @@ window.AbyssSweeper.Dungeon = (function () {
     }
 
     const pool = [];
+    const midPool = [];
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const t = grid[r][c];
         if (t.isWall || t.content === "stairs") continue;
         if (safeZone.has(`${r},${c}`)) continue;
         pool.push(t);
+        if (dist[r][c] >= 3 && dist[r][c] <= Math.max(5, farthest.d - 1)) {
+          midPool.push(t);
+        }
       }
     }
 
-    const shuffled = shuffle(pool);
-    let idx = 0;
+    const used = new Set();
+    function takeFrom(list) {
+      const sh = shuffle(list);
+      for (const t of sh) {
+        const k = `${t.r},${t.c}`;
+        if (!used.has(k)) {
+          used.add(k);
+          return t;
+        }
+      }
+      return null;
+    }
 
-    for (let i = 0; i < cfg.monsters && idx < shuffled.length; i++, idx++) {
-      const t = shuffled[idx];
+    // 1. Place Story Events (prefer mid-distance so player reliably encounters narrative!)
+    const eventList = cfg.events || [];
+    for (const evId of eventList) {
+      const t = takeFrom(midPool) || takeFrom(pool);
+      if (t) {
+        t.content = "event";
+        t.entityId = evId;
+      }
+    }
+
+    // 2. Place Act Mechanics: Levers, Steles, Spore Pods
+    const leversTotal = cfg.levers || 0;
+    for (let i = 0; i < leversTotal; i++) {
+      const t = takeFrom(midPool) || takeFrom(pool);
+      if (t) t.content = "lever";
+    }
+
+    const stelesTotal = cfg.steles || 0;
+    for (let i = 0; i < stelesTotal; i++) {
+      const t = takeFrom(pool);
+      if (t) t.content = "stele";
+    }
+
+    const sporesTotal = cfg.spores || 0;
+    for (let i = 0; i < sporesTotal; i++) {
+      const t = takeFrom(midPool) || takeFrom(pool);
+      if (t) t.content = "spore";
+    }
+
+    // 3. Place Monsters, Traps, Chests
+    for (let i = 0; i < cfg.monsters; i++) {
+      const t = takeFrom(pool);
+      if (!t) break;
       t.content = "monster";
-      t.entityId = pickEnemyId(floorIndex);
+      t.entityId = pickEnemyId(cfg.act);
     }
-    for (let i = 0; i < cfg.traps && idx < shuffled.length; i++, idx++) {
-      const t = shuffled[idx];
+
+    for (let i = 0; i < cfg.traps; i++) {
+      const t = takeFrom(pool);
+      if (!t) break;
       t.content = "trap";
-      t.entityId = pickTrapId();
+      t.entityId = pickTrapId(cfg.act);
     }
-    for (let i = 0; i < cfg.chests && idx < shuffled.length; i++, idx++) {
-      const t = shuffled[idx];
+
+    for (let i = 0; i < cfg.chests; i++) {
+      const t = takeFrom(pool);
+      if (!t) break;
       t.content = "chest";
     }
 
     recomputeHints(grid);
 
-    // Reveal start tile and flood-fill any guaranteed zero-danger adjacent tiles
     grid[start.r][start.c].revealed = true;
     floodRevealSafe(grid, start.r, start.c);
 
@@ -305,15 +386,22 @@ window.AbyssSweeper.Dungeon = (function () {
       grid,
       start,
       stairs: { r: stairsTile.r, c: stairsTile.c },
-      cfg
+      cfg,
+      locks: {
+        leversTotal,
+        leversDone: 0,
+        stelesTotal,
+        stelesDone: 0,
+        sporesTotal,
+        sporesDone: 0
+      }
     };
   }
 
-  // Minesweeper flood-fill: reveal orthogonal/adjacent empty safe floor tiles without auto-triggering hazards/chests
   function floodRevealSafe(grid, sr, sc) {
     let newlyRevealed = 0;
     const startTile = grid[sr][sc];
-    if (startTile.monsterCount > 0 || startTile.trapCount > 0) return newlyRevealed;
+    if (startTile.monsterCount > 0 || startTile.trapCount > 0 || startTile.sporeObscured) return newlyRevealed;
 
     const q = [[sr, sc]];
     const visited = new Set([`${sr},${sc}`]);
@@ -339,7 +427,7 @@ window.AbyssSweeper.Dungeon = (function () {
           newlyRevealed++;
         }
 
-        if (nb.monsterCount === 0 && nb.trapCount === 0) {
+        if (nb.monsterCount === 0 && nb.trapCount === 0 && !nb.sporeObscured) {
           q.push([nr, nc]);
         }
       }
@@ -351,7 +439,6 @@ window.AbyssSweeper.Dungeon = (function () {
     return !t.isWall && t.revealed && !((t.content === "monster" || t.content === "trap") && !t.cleared);
   }
 
-  // Determine whether a fog tile can be stepped into (orthogonally adjacent to any passable revealed floor tile)
   function isReachableFog(grid, r, c) {
     if (!inBounds(grid, r, c) || grid[r][c].isWall || grid[r][c].revealed) return false;
     return DIRS_4.some(([dr, dc]) => {
@@ -361,7 +448,6 @@ window.AbyssSweeper.Dungeon = (function () {
     });
   }
 
-  // BFS across revealed floor tiles (target tile may be a reachable fog tile)
   function findPath(grid, from, to) {
     if (from.r === to.r && from.c === to.c) return [];
     if (!inBounds(grid, to.r, to.c) || grid[to.r][to.c].isWall) return null;
@@ -381,7 +467,6 @@ window.AbyssSweeper.Dungeon = (function () {
         const nc = c + dc;
         if (!inBounds(grid, nr, nc) || seen[nr][nc] || grid[nr][nc].isWall) continue;
         const isGoal = nr === to.r && nc === to.c;
-        // Can only traverse revealed passable tiles (plus the final goal tile if it's reachable fog or an active hazard)
         if (!grid[nr][nc].revealed && !isGoal) continue;
         if (!isGoal && !isPassableRevealed(grid[nr][nc])) continue;
         seen[nr][nc] = true;
@@ -406,15 +491,23 @@ window.AbyssSweeper.Dungeon = (function () {
     let monsters = 0;
     let traps = 0;
     let chests = 0;
+    let levers = 0;
+    let steles = 0;
+    let spores = 0;
+    let events = 0;
     for (const row of grid) {
       for (const t of row) {
         if (t.isWall || t.cleared) continue;
         if (t.content === "monster") monsters++;
         else if (t.content === "trap") traps++;
         else if (t.content === "chest") chests++;
+        else if (t.content === "lever") levers++;
+        else if (t.content === "stele") steles++;
+        else if (t.content === "spore") spores++;
+        else if (t.content === "event") events++;
       }
     }
-    return { monsters, traps, chests };
+    return { monsters, traps, chests, levers, steles, spores, events };
   }
 
   return {

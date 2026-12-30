@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" fill="none">
+  <!-- Radiant Dawn True-Ending Sky -->
+  <rect width="960" height="540" fill="#F4EFEC"/>
+  <polygon points="0,0 960,0 960,240 0,310" fill="#ECE7E4"/>
+  <!-- Rising Dawn Sun & Light Beams -->
+  <circle cx="480" cy="176" r="136" fill="#FFFDF9"/>
+  <circle cx="480" cy="176" r="88" fill="#C5935A" opacity="0.26"/>
+  <circle cx="480" cy="176" r="52" fill="#E65A38" opacity="0.88"/>
+  <polygon points="480,176 140,540 340,540" fill="#FFFDF9" opacity="0.45"/>
+  <polygon points="480,176 620,540 820,540" fill="#FFFDF9" opacity="0.45"/>
+  <polygon points="480,176 380,540 580,540" fill="#C5935A" opacity="0.16"/>
+
+  <!-- Distant Sunrise Ridges -->
+  <polygon points="0,350 220,238 430,330 680,226 960,334 960,540 0,540" fill="#C7B6A8"/>
+  <polygon points="220,238 330,290 140,350" fill="#46607A" opacity="0.32"/>
+  <polygon points="680,226 790,282 570,350" fill="#46607A" opacity="0.32"/>
+
+  <!-- Foreground Sunlit Meadow Hill -->
+  <polygon points="0,418 480,384 960,418 960,540 0,540" fill="#DDD7D3"/>
+  <polygon points="0,468 480,444 960,468 960,540 0,540" fill="#C7B6A8"/>
+
+  <!-- All 5 Heroes standing together on the dawn hill! -->
+  <!-- 1. Scout Sian (far left) -->
+  <g transform="translate(174, 266)">
+    <polygon points="20,42 66,46 76,144 10,144" fill="#171D26"/>
+    <polygon points="24,46 62,48 56,92 18,90" fill="#46607A"/>
+    <polygon points="20,144 36,144 28,208 12,208" fill="#171D26"/>
+    <polygon points="46,144 62,144 70,208 54,208" fill="#232E3F"/>
+    <circle cx="42" cy="24" r="18" fill="#171D26"/>
+  </g>
+
+  <!-- 2. Captain Gray (left-center, proudly saluting / handing badge) -->
+  <g transform="translate(278, 224)">
+    <polygon points="10,48 86,48 96,174 0,174" fill="#E65A38"/>
+    <polygon points="22,48 76,52 72,158 18,154" fill="#171D26"/>
+    <polygon points="26,52 72,56 68,104 22,100" fill="#46607A"/>
+    <polygon points="24,156 44,156 36,244 16,244" fill="#171D26"/>
+    <polygon points="52,156 72,156 80,244 60,244" fill="#232E3F"/>
+    <circle cx="48" cy="26" r="22" fill="#171D26"/>
+    <!-- Proud extended arm toward Mia -->
+    <polygon points="72,68 124,84 120,98 68,84" fill="#46607A"/>
+  </g>
+
+  <!-- 3. CENTER HERO: Mia holding up the gleaming Pathfinder Badge & Starlight Lantern! -->
+  <g transform="translate(422, 238)">
+    <!-- Huge ink-navy backpack -->
+    <rect x="4" y="54" width="104" height="94" rx="8" fill="#171D26"/>
+    <rect x="-4" y="40" width="118" height="16" rx="4" fill="#ECE7E4"/>
+    <!-- Fluffy wagging fox tail -->
+    <path d="M18 148 C-16 164 -30 150 -22 134 C-6 142 8 140 22 132 Z" fill="#C7B6A8"/>
+    <!-- Oversized pale-oatmeal cloak -->
+    <polygon points="22,60 90,60 104,168 8,168" fill="#ECE7E4"/>
+    <polygon points="68,60 90,60 104,168 78,168" fill="#E65A38" opacity="0.8"/>
+    <!-- Boots -->
+    <polygon points="28,168 46,168 42,232 24,232" fill="#171D26"/>
+    <polygon points="64,168 82,168 86,232 68,232" fill="#171D26"/>
+    <rect x="25" y="206" width="18" height="6" fill="#E65A38"/>
+    <rect x="67" y="206" width="18" height="6" fill="#E65A38"/>
+    <!-- Raised triumphant arms holding golden Pathfinder Compass Badge! -->
+    <polygon points="24,72 -4,26 10,20 36,64" fill="#ECE7E4"/>
+    <polygon points="86,72 114,26 100,20 74,64" fill="#ECE7E4"/>
+    <!-- Gleaming Golden Badge Star above Mia -->
+    <circle cx="56" cy="-16" r="24" fill="#C5935A" opacity="0.32"/>
+    <polygon points="56,-34 64,-16 82,-16 68,-6 74,10 56,0 38,10 44,-6 30,-16 48,-16" fill="#C5935A"/>
+    <!-- Head + Perked Fox Ears -->
+    <circle cx="56" cy="36" r="24" fill="#C7B6A8"/>
+    <polygon points="34,20 30,-12 52,12" fill="#C7B6A8"/>
+    <polygon points="36,16 34,-4 48,12" fill="#E65A38"/>
+    <polygon points="60,12 82,-12 78,20" fill="#C7B6A8"/>
+    <polygon points="64,12 78,-4 75,16" fill="#E65A38"/>
+  </g>
+
+  <!-- 4. Noah smiling beside Mia with his backpack -->
+  <g transform="translate(566, 256)">
+    <rect x="14" y="54" width="66" height="82" rx="6" fill="#171D26"/>
+    <polygon points="18,60 76,60 84,154 10,154" fill="#DDD7D3"/>
+    <polygon points="18,60 36,60 28,154 10,154" fill="#E65A38" opacity="0.5"/>
+    <polygon points="24,154 40,154 36,214 20,214" fill="#171D26"/>
+    <polygon points="52,154 68,154 72,214 56,214" fill="#171D26"/>
+    <circle cx="48" cy="36" r="22" fill="#B9A697"/>
+    <polygon points="30,20 26,-8 46,14" fill="#B9A697"/>
+    <polygon points="50,14 70,-8 66,20" fill="#B9A697"/>
+  </g>
+
+  <!-- 5. Mage Freya cheering on the right -->
+  <g transform="translate(684, 246)">
+    <polygon points="18,48 72,48 86,184 4,184" fill="#171D26"/>
+    <polygon points="34,50 72,48 86,184 48,184" fill="#E65A38"/>
+    <path d="M22 42 C22 14 44 4 62 16 L68 46 Z" fill="#171D26"/>
+    <!-- Raised Staff -->
+    <rect x="74" y="-8" width="7" height="190" transform="rotate(10 78 86)" fill="#171D26"/>
+    <polygon points="84,-24 98,-8 84,8 70,-8" fill="#C5935A"/>
+  </g>
+
+  <!-- Celebratory dawn sparkles & wind leaves -->
+  <polygon points="244,154 256,148 252,162" fill="#E65A38"/>
+  <polygon points="366,124 378,118 374,132" fill="#C5935A"/>
+  <polygon points="614,132 626,126 622,140" fill="#E65A38"/>
+  <polygon points="738,164 750,158 746,172" fill="#46607A"/>
+</svg>

@@ -3,31 +3,33 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#101824" />
+  <link rel="preload" as="image" href="assets/story-ascend.jpg" />
   <title>深淵掃步 // ABYSS SWEEPER</title>
-  <link rel="stylesheet" href="css/style.css?v=demo11" />
+  <link rel="stylesheet" href="css/style.css?v=5" />
 </head>
 <body>
   <div id="app" class="app-shell">
     <!-- Top Header Bar -->
-    <header class="topbar">
+    <header class="topbar" inert>
       <div class="brand">
         <span class="brand-mark" aria-hidden="true"></span>
         <span class="brand-en">ABYSS SWEEPER</span>
         <span class="brand-sep">//</span>
-        <span class="brand-zh">深淵掃步 DEMO</span>
+        <span class="brand-zh">深淵掃步</span>
       </div>
 
-      <nav id="floor-progress" class="floor-progress" aria-label="深淵樓層進度"></nav>
+      <nav id="floor-progress" class="floor-progress" aria-label="深淵章節進度"></nav>
 
       <div class="topbar-actions">
         <button id="btn-settings" class="btn-chip" type="button" title="開啟設定、音量與感官提示解讀">⚙ 設定</button>
-        <button id="btn-restart" class="btn-chip btn-chip-dark" type="button">重開</button>
+        <button id="btn-restart" class="btn-chip btn-chip-dark" type="button" title="從本層起點重新探索">重試本層</button>
       </div>
     </header>
 
-    <!-- Main 2-Column Workspace (Spacious First-Person & Map View) -->
-    <main class="workspace">
-      <!-- Left Column: Maximized Full-Body Portrait + Transparent Status + Speech Bubble + Sniff + Pack -->
+    <!-- Main 2-Column Workspace -->
+    <main class="workspace" inert>
+      <!-- Left Column: Hero Portrait + Status + Speech + Sniff + Luggage -->
       <aside id="left-panel" class="panel panel-left">
         <section id="hero-portrait-card" class="portrait-card">
           <div class="portrait-stage" id="portrait-stage">
@@ -37,7 +39,6 @@
               <div class="lowhp-vignette" aria-hidden="true"></div>
             </div>
 
-            <!-- Transparent-Background Status HUD overlaid cleanly over top margin -->
             <div class="hud-transparent-top">
               <div class="hud-id-block" id="hero-passive-tag" title="">
                 <div class="hud-name-line">
@@ -76,18 +77,15 @@
               </div>
             </div>
 
-            <!-- Transparent Floating Gear Tags (only visible once gear is found) -->
             <div id="gear-row" class="gear-row"></div>
 
-            <!-- Rounded Soft Fade-In/Out Speech Bubble extending from upper-right of head onto main viewport -->
             <div id="hero-speech" class="hero-speech" aria-live="polite">
               <span id="hero-speech-text" class="hero-speech-text"></span>
             </div>
           </div>
 
-          <!-- Beastkin Sniff Active Skill docked directly under Hero Portrait -->
           <div class="hero-skill-bar">
-            <button id="tool-sniff" class="tool-btn tool-sniff hero-sniff-btn" type="button" title="窺探周圍 2 格內一格的真相（快捷鍵 Q）">
+            <button id="tool-sniff" class="tool-btn tool-sniff hero-sniff-btn" type="button" title="窺探周圍迷霧格的真相（快捷鍵 Q）">
               <span class="sniff-label">
                 <span class="sniff-icon" aria-hidden="true">◈</span>
                 <span>獸人嗅探</span>
@@ -110,24 +108,23 @@
         </section>
       </aside>
 
-      <!-- Main Stage: First-Person 2.5D Corridor + Handheld Minesweeper Map + Event Overlay -->
+      <!-- Main Stage: 2.5D First-Person Corridor + Handheld Map + Event Overlay -->
       <section id="center-panel" class="panel panel-center">
         <div class="board-banner">
           <div class="floor-info">
-            <span id="floor-code" class="floor-code">B03F</span>
+            <span id="floor-code" class="floor-code">B10F</span>
             <div>
-              <h1 id="floor-name" class="floor-name">深淵暗渠</h1>
+              <h1 id="floor-name" class="floor-name">沉沒暗渠</h1>
               <div id="floor-counts" class="floor-counts"></div>
             </div>
           </div>
 
           <div class="tool-strip">
-            <button id="tool-move" class="tool-btn active" type="button" data-mode="move">
-              移動探路
-            </button>
+            <button id="tool-move" class="tool-btn active" type="button" data-mode="move">移動探路</button>
             <button id="tool-flag" class="tool-btn" type="button" data-mode="flag" title="也可右鍵 / 手機長按格子標記">
               標記 <span class="kbd">右鍵</span>
             </button>
+            <button id="quick-sniff" class="tool-btn" type="button">嗅探 2</button>
             <button id="tool-map-toggle" class="tool-btn" type="button" title="收起或舉起手持地圖查看完整第一人稱視野">
               收起地圖 <span class="kbd">M</span>
             </button>
@@ -135,10 +132,8 @@
         </div>
 
         <div id="board-viewport" class="board-viewport">
-          <!-- Layer 0: Live Pseudo-3D First-Person Dungeon Corridor -->
           <canvas id="fpv-canvas" class="fpv-canvas" aria-label="第一人稱迷宮視野"></canvas>
 
-          <!-- First-Person Quick Controls (visible when map is lowered) -->
           <div id="fpv-controls" class="fpv-controls hidden">
             <button id="fpv-turn-left" class="fpv-ctrl-btn" type="button" title="向左轉身">↺ 左轉</button>
             <button id="fpv-step-fwd" class="fpv-ctrl-btn fpv-ctrl-main" type="button" title="向前邁步">↑ 前進</button>
@@ -146,7 +141,6 @@
             <button id="fpv-raise-map" class="fpv-ctrl-btn fpv-ctrl-gold" type="button">舉起地圖 <span class="kbd">M</span></button>
           </div>
 
-          <!-- Dedicated System Guide Card (separate from Mia's in-character speech bubble) -->
           <div id="tut-system-card" class="tut-system-card hidden" role="status" aria-live="polite">
             <div class="tut-sys-head">
               <span id="tut-sys-tag" class="tut-sys-tag">系統提示</span>
@@ -158,10 +152,8 @@
             <div id="tut-sys-text" class="tut-sys-text"></div>
           </div>
 
-          <!-- Layer 1: Protagonist's Held Dungeon Map Sheet (bottom-left ergonomics + cute left hand + breathing rig) -->
           <div id="held-map-sheet" class="held-map-sheet">
             <div class="held-map-rig">
-              <!-- Back layer of left hand (fingers supporting underneath the map edge) -->
               <svg class="hero-hand-back" viewBox="0 0 130 130" fill="none" aria-hidden="true">
                 <path d="M-8 134 L18 76 L62 96 L48 134 Z" fill="#DDD4CC"/>
                 <path d="M18 76 L34 84 L10 134 L-8 134 Z" fill="#E65A38" opacity="0.88"/>
@@ -175,7 +167,9 @@
 
               <div class="held-map-inner">
                 <div class="held-map-header">
-                  <span class="held-map-tab">HANDHELD MAP // 便攜迷宮圖</span>
+                  <span class="held-map-tab">便攜迷宮圖</span>
+                  <button type="button" id="map-guide" title="查看感官線索與規則">圖例</button>
+                  <button type="button" id="map-zoom" aria-pressed="false" title="放大地圖後可滑動查看其他區域">放大</button>
                   <span id="facing-readout" class="facing-readout">朝向：北 N</span>
                 </div>
                 <div id="dungeon-frame" class="dungeon-frame">
@@ -183,7 +177,6 @@
                 </div>
               </div>
 
-              <!-- Front layer of left hand (cute thumb & cuff edge lightly gripping outer map border only) -->
               <svg class="hero-hand-front" viewBox="0 0 110 110" fill="none" aria-hidden="true">
                 <path d="M26 54 C35 45 50 43 56 50 C60 55 56 64 46 69 L24 72 Z" fill="rgba(23,29,38,0.18)"/>
                 <path d="M-4 114 L12 64 L46 80 L34 114 Z" fill="#E5DDD6"/>
@@ -202,41 +195,63 @@
         </div>
 
         <div class="board-footer-bar">
-          <span id="status-banner" class="status-banner">點擊迷霧格子邁出第一步。右鍵（手機長按）可循環標記怪物 / 陷阱 / 寶箱。</span>
+          <span id="status-banner" role="status" class="status-banner">點擊迷霧格子邁出第一步。右鍵（手機長按）可循環標記怪物 / 陷阱 / 寶箱。</span>
           <span id="stairs-compass" class="stairs-compass hidden"></span>
         </div>
 
-        <!-- Event Overlay sits INSIDE center panel so Hero Portrait & Luggage remain visible/usable -->
         <div id="event-overlay" class="event-overlay hidden" role="dialog" aria-modal="false">
           <div id="event-card" class="event-card"></div>
         </div>
       </section>
     </main>
 
-    <!-- Full-screen Title Overlay -->
-    <div id="title-overlay" class="fullscreen-overlay">
-      <div class="title-poster">
-        <div class="title-header">
-          <div class="title-eyebrow">DEMO EDITION // 教學通道 → B03F → SURFACE</div>
-          <h1 class="title-main">深淵掃步 <span>ABYSS SWEEPER</span></h1>
-          <p class="title-sub">
-            冒險者小隊遭遇塌方，負責背行李的獸人小跟班孤身墜入迷宮最深淵。<br />
-            憑敏銳感官解讀腳下數字、借用隊友遺留的行李，避開或智勝魔物與機關，一路向上逃回地面！
-          </p>
+    <section id="title-overlay" aria-labelledby="title-name">
+      <div class="title-scene" aria-hidden="true">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <div class="title-menu">
+        <div class="title-crest" aria-hidden="true">
+          <svg viewBox="0 0 72 62" fill="none">
+            <path d="M36 2 41 11 36 20 31 11Z" fill="#ffc688"/>
+            <path d="M4 4 28 17 36 28 44 17 68 4 60 30 65 35 36 59 7 35 12 30Z" fill="#f57946"/>
+            <path d="m11 13 14 9-9 5Zm50 0-14 9 9 5Z" fill="#192332"/>
+            <path d="M7 35 23 32 36 49 49 32 65 35 36 59Z" fill="#ffe6c3"/>
+            <path d="m18 27 11 4 2 7-8-4Zm36 0-11 4-2 7 8-4ZM31 47h10l-5 5Z" fill="#192332"/>
+          </svg>
         </div>
-
-        <div id="hero-select-grid" class="hero-select-grid"></div>
-
-        <div class="title-footer">
-          <button id="btn-start-game" class="btn-primary-large" type="button">
-            進入深淵 · 開始逃生
+        <h1 id="title-name">深淵掃步</h1>
+        <div class="title-en" lang="en">ABYSS SWEEPER</div>
+        <p>循著黑霧中的氣息，帶夥伴重返天光。</p>
+        <div class="title-actions">
+          <button id="btn-continue-game" class="title-play hidden" type="button">
+            繼續冒險<small id="continue-meta"></small>
           </button>
-          <div class="title-controls-note">左鍵移動/探索 · 右鍵（手機長按）標記（紅怪/藍陷/金箱）· WASD/方向鍵走格 · Q 獸人嗅探 · M 收放地圖</div>
+          <button id="btn-start-game" class="title-play" type="button">開始新冒險</button>
+          <button id="btn-title-archive" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4q-6-1-10 2v15M6 9l3 1m-3 3 3 1m6-4 3-1m-3 5 3-1"/></svg>
+            深淵行紀
+          </button>
+          <button id="btn-title-settings" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.6 2.6 2.4 1.3 2.5-.7 2 3.5-1.9 2v2.6l1.9 2-2 3.5-2.5-.7-2.4 1.3L14 22h-4l-.6-2.6L7 18l-2.5.8-2-3.5 1.9-2v-2.6l-1.9-2 2-3.5L7 6l2.4-1.4Z"/><circle cx="12" cy="12" r="3.5"/></svg>
+            遊戲設定
+          </button>
         </div>
       </div>
-    </div>
+      <ol class="title-route" id="title-route" aria-label="冒險章節"></ol>
+    </section>
 
-    <!-- Unified Settings Modal (Audio Sliders, Preferences, and Sense/Rules Reference) -->
+    <dialog id="confirm-action" aria-labelledby="confirm-title" aria-describedby="confirm-details">
+      <form method="dialog">
+        <h2 id="confirm-title"></h2>
+        <p id="confirm-details"></p>
+        <div>
+          <button class="btn-chip" value="cancel" autofocus>取消</button>
+          <button class="btn-chip btn-chip-dark" value="accept" id="confirm-accept"></button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Unified Settings Modal -->
     <div id="settings-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
       <div class="modal-card settings-card">
         <div class="modal-head">
@@ -250,13 +265,12 @@
         </div>
 
         <div class="modal-body settings-body">
-          <!-- Tab 1: Audio & Preferences -->
           <div id="settings-tab-prefs" class="settings-pane">
             <div class="setting-group">
               <div class="setting-row">
                 <div>
                   <strong>背景音樂（BGM）</strong>
-                  <small>探索暗渠與遇敵戰鬥配樂</small>
+                  <small>探索、營地、戰鬥與首領配樂</small>
                 </div>
                 <button id="set-bgm-toggle" class="btn-chip" type="button">開啟</button>
               </div>
@@ -270,7 +284,7 @@
               <div class="setting-row">
                 <div>
                   <strong>遊戲音效（SFX）</strong>
-                  <small>腳步、戰鬥、陷阱判定與獸人嗅探音效</small>
+                  <small>腳步、戰鬥、陷阱判定、符文與嗅探音效</small>
                 </div>
                 <div class="setting-inline-btns">
                   <button id="btn-test-sfx" class="btn-chip" type="button">試聽</button>
@@ -302,12 +316,11 @@
             </div>
 
             <div class="setting-footer-actions">
-              <button id="btn-set-restart" class="btn-chip btn-chip-dark" type="button">重新開始本局</button>
-              <button id="btn-set-title" class="btn-chip" type="button">返回標題畫面</button>
+              <button id="btn-set-restart" class="btn-chip btn-chip-dark" type="button">清空存檔並重頭開始</button>
+              <button id="btn-set-title" class="btn-chip" type="button">存檔並返回標題</button>
             </div>
           </div>
 
-          <!-- Tab 2: Integrated Sense Legend & Rules -->
           <div id="settings-tab-guide" class="settings-pane hidden">
             <div id="current-sense-card" class="current-sense-card">尚未進入迷宮。</div>
 
@@ -322,43 +335,52 @@
               </div>
               <div class="legend-item">
                 <span class="legend-swatch swatch-chest">✦</span>
-                <div><strong>金星 · 寶物微光</strong><small>周圍 8 格存在未開啟寶箱</small></div>
+                <div><strong>金星 · 寶箱微光</strong><small>周圍 8 格存在未開啟寶箱</small></div>
+              </div>
+              <div class="legend-item">
+                <span class="legend-swatch swatch-landmark">◆</span>
+                <div><strong>琥珀 · 地標與事件</strong><small>附近有劇情(!)、拉桿(閘)、石碑(碑)或孢子囊(孢)</small></div>
               </div>
             </div>
 
             <div class="help-block">
-              <h3>標記與偵破戰術獎懲</h3>
-              <p>右鍵（或切換「標記」模式）可循環放置 <strong>怪 → 陷 → 箱 → 清除</strong>；用<strong>探路石子 / 獸人嗅探 / 透視粉塵</strong>探出同樣生效。踏入已知魔物觸發<strong>先手偷襲</strong>，踏入已知陷阱<strong>判定大幅放寬</strong>；若<strong>標錯</strong>則會承受魔物搶攻或判定收緊！</p>
+              <h3>標記、破招與章節機關</h3>
+              <p>右鍵標記或嗅探/石子偵破目標：踏入魔物觸發<strong>先手偷襲</strong>，踏入陷阱<strong>判定大幅放寬</strong>；標錯會受懲罰。戰鬥中敵人預告<strong>蓄力重擊</strong>時選擇<strong>舉包格擋</strong>可破招削甲並獲得下擊大幅增傷！遇到紫青色 <strong>?</strong> 代表被附近孢子囊干擾，清掉孢子囊或點燃驅霧香囊即可還原。</p>
             </div>
 
             <div class="help-block">
-              <h3>背囊負重與快捷操作</h3>
-              <p>攜帶過重會讓陷阱閃避變窄、擲骰 -1，戰鬥與陷阱中都可直接點擊左側行李包道具。<br />
-              <span class="kbd">WASD</span> / <span class="kbd">方向鍵</span> 移動 · <span class="kbd">F</span> 標記模式 · <span class="kbd">Q</span> 獸人嗅探 · <span class="kbd">M</span> 收放地圖 · <span class="kbd">Space</span> 判定/繼續 · <span class="kbd">Esc</span> 關閉/取消。</p>
+              <h3>快捷鍵速查</h3>
+              <p><span class="kbd">WASD</span> / <span class="kbd">方向鍵</span> 移動 · <span class="kbd">F</span> 標記 · <span class="kbd">Q</span> 獸人嗅探 · <span class="kbd">M</span> 收放地圖 · <span class="kbd">Space</span> 判定/繼續 · <span class="kbd">1–4</span> 符文拆線 · <span class="kbd">Esc</span> 關閉/取消。</p>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Abyss Journal Modal (Opened from the Weight-0 Permanent Item in Luggage Pack) -->
+    <!-- 4-Tab Abyss Journal & Codex Modal -->
     <div id="journal-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
-      <div class="modal-card journal-card">
+      <div class="modal-card journal-card journal-wide">
         <div class="modal-head">
           <div class="journal-head-title">
-            <h2>深淵行紀</h2>
+            <h2>深淵行紀 · 勘察手冊</h2>
             <span id="step-count" class="mini-tag">0 步</span>
           </div>
           <button id="btn-close-journal" class="btn-chip" type="button">合上筆記</button>
         </div>
-        <div class="modal-body journal-body">
-          <div class="journal-intro">米婭隨身記錄的深淵見聞與探索足跡（常駐物品 · 不佔負重）。</div>
-          <div id="field-log" class="field-log journal-log"></div>
+        <div class="settings-tabs journal-tabs">
+          <button type="button" class="settings-tab active" data-journal-tab="log">探索足跡</button>
+          <button type="button" class="settings-tab" data-journal-tab="story">旅途章回</button>
+          <button type="button" class="settings-tab" data-journal-tab="codex">魔物與機關圖鑑</button>
+          <button type="button" class="settings-tab" data-journal-tab="notes">紙條與殘頁</button>
         </div>
+        <div id="journal-dynamic-body" class="modal-body journal-body"></div>
       </div>
     </div>
 
-    <!-- Story Cutscene Overlay (Intro & Floor Transition Interludes) -->
+    <!-- Safe Camp Interlude Modal (Between Chapters) -->
+    <div id="camp-overlay" class="modal-overlay hidden" role="dialog" aria-modal="true"></div>
+
+    <!-- Story Cutscene Overlay -->
     <div id="story-overlay" class="modal-overlay story-overlay hidden" role="dialog" aria-modal="true">
       <div class="story-card">
         <div class="story-art-frame">
@@ -380,7 +402,7 @@
       </div>
     </div>
 
-    <!-- Victory / Game Over Modal (with Ending Artwork) -->
+    <!-- Victory / Game Over Modal -->
     <div id="end-overlay" class="modal-overlay hidden">
       <div class="modal-card end-card">
         <div class="end-art-frame">
@@ -391,23 +413,26 @@
           <h2 id="end-title" class="end-title">—</h2>
           <p id="end-desc" class="end-desc">—</p>
           <div id="end-stats" class="end-stats"></div>
-          <div class="end-actions">
-            <button id="btn-end-restart" class="btn-primary-large" type="button">再次挑戰</button>
-            <button id="btn-end-select" class="btn-chip" type="button">返回標題</button>
-          </div>
+          <div id="end-actions" class="end-actions"></div>
         </div>
       </div>
     </div>
   </div>
 
   <!-- Classic defer script chain (works seamlessly on file:// and http://) -->
-  <script defer src="js/config.js?v=demo11"></script>
-  <script defer src="js/audio.js?v=demo11"></script>
-  <script defer src="js/dungeon.js?v=demo11"></script>
-  <script defer src="js/fpv.js?v=demo11"></script>
-  <script defer src="js/combat.js?v=demo11"></script>
-  <script defer src="js/traps.js?v=demo11"></script>
-  <script defer src="js/renderer.js?v=demo11"></script>
-  <script defer src="js/game.js?v=demo11"></script>
+  <script defer src="js/config.js?v=full1"></script>
+  <script defer src="js/data-enemies.js?v=full1"></script>
+  <script defer src="js/data-items.js?v=full1"></script>
+  <script defer src="js/data-story.js?v=full1"></script>
+  <script defer src="js/save.js?v=5"></script>
+  <script defer src="js/audio.js?v=5"></script>
+  <script defer src="js/dungeon.js?v=full1"></script>
+  <script defer src="js/fpv.js?v=5"></script>
+  <script defer src="js/combat.js?v=full1"></script>
+  <script defer src="js/traps.js?v=5"></script>
+  <script defer src="js/camp.js?v=full1"></script>
+  <script defer src="js/renderer.js?v=5"></script>
+  <script defer src="js/ui-modals.js?v=5"></script>
+  <script defer src="js/game.js?v=5"></script>
 </body>
 </html>

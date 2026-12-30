@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" fill="none">
+  <rect width="600" height="600" fill="#DDD7D3"/>
+  <!-- Ground shadow -->
+  <polygon points="180,536 420,536 456,554 144,554" fill="#C7B6A8"/>
+
+  <!-- Floating ancient archive rune ribbons behind -->
+  <path d="M98 168 L188 122 L202 152 L114 202 Z" fill="#ECE7E4"/>
+  <path d="M126 176 L176 150 L182 162 L132 188 Z" fill="#C5935A"/>
+  <path d="M412 128 L508 176 L494 206 L398 158 Z" fill="#ECE7E4"/>
+  <path d="M424 146 L484 176 L478 188 L418 158 Z" fill="#C5935A"/>
+  <path d="M108 352 L198 310 L210 342 L118 386 Z" fill="#C7B6A8"/>
+  <path d="M402 316 L496 356 L484 388 L390 348 Z" fill="#C7B6A8"/>
+
+  <!-- Twin Curved Energy Blades -->
+  <!-- Left Slate-Blue & Vermilion Blade -->
+  <polygon points="56,374 166,220 202,248 96,418 68,412" fill="#46607A"/>
+  <polygon points="56,374 166,220 178,232 76,396" fill="#ECE7E4"/>
+  <polygon points="164,224 206,256 196,268 154,236" fill="#C5935A"/>
+  <!-- Right Vermilion-Core Blade -->
+  <polygon points="544,374 434,220 398,248 504,418 532,412" fill="#E65A38"/>
+  <polygon points="544,374 434,220 422,232 524,396" fill="#FFF3EC"/>
+  <polygon points="436,224 394,256 404,268 446,236" fill="#C5935A"/>
+
+  <!-- Flowing Archive Cloak -->
+  <polygon points="224,202 376,202 428,492 346,466 300,516 254,466 172,492" fill="#171D26"/>
+  <polygon points="246,214 354,214 392,462 300,492 208,462" fill="#232E3F"/>
+  <polygon points="282,216 318,216 326,474 300,502 274,474" fill="#E65A38" opacity="0.88"/>
+
+  <!-- Armored Torso & Pauldrons -->
+  <polygon points="184,186 266,158 282,226 196,242" fill="#171D26"/>
+  <polygon points="196,192 260,170 268,200 206,218" fill="#46607A"/>
+  <polygon points="416,186 334,158 318,226 404,242" fill="#171D26"/>
+  <polygon points="404,192 340,170 332,200 394,218" fill="#46607A"/>
+
+  <!-- Chestplate & Gold Seal Clasp -->
+  <polygon points="244,174 356,174 342,320 300,348 258,320" fill="#171D26"/>
+  <polygon points="258,186 300,186 300,328 268,308" fill="#2B394E"/>
+  <polygon points="300,186 342,186 332,308 300,328" fill="#46607A"/>
+  <polygon points="300,196 328,236 300,276 272,236" fill="#C5935A"/>
+  <polygon points="300,212 316,236 300,260 284,236" fill="#E65A38"/>
+
+  <!-- Greaves / Floating Legs -->
+  <polygon points="254,340 292,354 274,518 242,494" fill="#171D26"/>
+  <polygon points="262,352 284,362 272,462 254,454" fill="#46607A"/>
+  <polygon points="346,340 308,354 326,518 358,494" fill="#171D26"/>
+  <polygon points="338,352 316,362 328,462 346,454" fill="#46607A"/>
+
+  <!-- Horned Archive Crown & Helm -->
+  <polygon points="264,104 300,76 336,104 328,166 300,182 272,166" fill="#171D26"/>
+  <polygon points="274,108 300,88 300,170 280,158" fill="#46607A"/>
+  <!-- Crown Horns -->
+  <polygon points="266,112 224,52 252,66 280,100" fill="#C5935A"/>
+  <polygon points="334,112 376,52 348,66 320,100" fill="#C5935A"/>
+  <polygon points="292,82 300,44 308,82" fill="#E65A38"/>
+  <!-- Glowing Narrow Vermilion Visor Slit -->
+  <polygon points="274,126 300,136 326,126 318,140 300,146 282,140" fill="#E65A38"/>
+
+  <!-- Floating Geometric Sparks -->
+  <polygon points="154,104 166,94 176,106 164,116" fill="#C5935A"/>
+  <polygon points="434,94 446,84 456,96 444,106" fill="#E65A38"/>
+  <polygon points="132,452 146,444 152,458 138,466" fill="#46607A"/>
+  <polygon points="460,448 474,440 480,454 466,462" fill="#C5935A"/>
+</svg>

@@ -1,6 +1,7 @@
 window.AbyssSweeper = window.AbyssSweeper || {};
 
 window.AbyssSweeper.CONFIG = {
+  VERSION: "full-1.0",
   PEBBLE_RANGE: 4,
 
   HEROES: {
@@ -17,12 +18,12 @@ window.AbyssSweeper.CONFIG = {
         sniff:  "assets/hero-girl-sniff.jpg",
         combat: "assets/hero-girl-combat.jpg"
       },
-      maxHp: 24,
+      maxHp: 26,
       atk: 5,
-      maxWeight: 10,
+      maxWeight: 11,
       qteBonusPct: 20,
       diceBonus: 0,
-      passive: "敏銳直覺：陷阱安全區 +20%，攜帶透視粉塵",
+      passive: "敏銳直覺：陷阱安全區 +20%，擅長感官掃雷與背囊調度",
       kitSummary: "藥水×2 · 石子×3 · 透視粉塵×1 · 煙霧彈×1",
       startItems: {
         potion: 2,
@@ -33,89 +34,330 @@ window.AbyssSweeper.CONFIG = {
     }
   },
 
-  FLOORS: [
-    { code: "教學", name: "塌方通道", cols: 7, rows: 3, monsters: 1, traps: 1, chests: 1, wallRatio: 0, tutorial: true },
-    { code: "B03F", name: "深淵暗渠", cols: 9, rows: 9, monsters: 5, traps: 5, chests: 4, wallRatio: 0.22 },
-    { code: "B02F", name: "鏽蝕機關層", cols: 10, rows: 9, monsters: 6, traps: 6, chests: 4, wallRatio: 0.23 },
-    { code: "B01F", name: "遺蹟豎井", cols: 10, rows: 9, monsters: 7, traps: 6, chests: 5, wallRatio: 0.24 }
-  ],
-
-  ENEMIES: {
-    slime: {
-      id: "slime",
-      name: "深淵黏液怪",
-      image: "assets/enemy-slime.jpg",
-      baseHp: 11,
-      baseAtk: 4,
-      elite: false,
-      intents: [
-        { type: "attack", label: "酸液撲擊", mult: 1.0 },
-        { type: "guard", label: "凝結外殼", mult: 0.5 },
-        { type: "heavy", label: "腐蝕爆發", mult: 1.35 }
-      ]
+  CHARACTERS: {
+    mia: {
+      id: "mia",
+      name: "米婭",
+      role: "狐耳小行李員",
+      portrait: "assets/hero-girl.jpg",
+      accent: "#E65A38"
     },
-    bat: {
-      id: "bat",
-      name: "盲眼地穴蝠",
-      image: "assets/enemy-bat.jpg",
-      baseHp: 9,
-      baseAtk: 5,
-      elite: false,
-      intents: [
-        { type: "attack", label: "掠影撕咬", mult: 1.0 },
-        { type: "heavy", label: "俯衝利爪", mult: 1.3 }
-      ]
+    noah: {
+      id: "noah",
+      name: "諾亞",
+      role: "犬耳見習行李員",
+      portrait: "assets/hero-boy.jpg",
+      happyPortrait: "assets/npc-noah-happy.jpg",
+      accent: "#C5935A"
     },
-    sentinel: {
-      id: "sentinel",
-      name: "骸骨哨兵",
-      image: "assets/enemy-sentinel.jpg",
-      baseHp: 16,
-      baseAtk: 5,
-      elite: false,
-      intents: [
-        { type: "guard", label: "舉盾警戒", mult: 0.6 },
-        { type: "heavy", label: "裂甲長戟", mult: 1.45 },
-        { type: "attack", label: "橫掃刺擊", mult: 1.0 }
-      ]
+    captain: {
+      id: "captain",
+      name: "格雷隊長",
+      role: "重甲戰士 · 隊長",
+      portrait: "assets/npc-captain.jpg",
+      accent: "#46607A"
     },
-    stalker: {
-      id: "stalker",
-      name: "深淵徘徊者",
-      image: "assets/enemy-sentinel.jpg",
-      baseHp: 21,
-      baseAtk: 6,
-      elite: true,
-      intents: [
-        { type: "attack", label: "寒刃斬擊", mult: 1.0 },
-        { type: "heavy", label: "暗淵突刺", mult: 1.5 },
-        { type: "guard", label: "黑鐵壁壘", mult: 0.5 }
-      ]
+    mage: {
+      id: "mage",
+      name: "芙蕾雅",
+      role: "紅斗篷見習法師",
+      portrait: "assets/npc-mage.jpg",
+      accent: "#E65A38"
+    },
+    scout: {
+      id: "scout",
+      name: "席恩",
+      role: "暗披風資深斥候",
+      portrait: "assets/npc-scout.jpg",
+      accent: "#46607A"
+    },
+    system: {
+      id: "system",
+      name: "深淵紀錄",
+      role: "古代遺蹟",
+      portrait: "assets/story-radio.svg",
+      accent: "#C5935A"
     }
   },
+
+  ACTS: [
+    { id: 0, code: "序章", title: "塌方深坑", subtitle: "墜落與甦醒", biome: "sewer" },
+    { id: 1, code: "第一章", title: "沉沒暗渠", subtitle: "孤身求生與同伴", biome: "sewer" },
+    { id: 2, code: "第二章", title: "鏽蝕機坊", subtitle: "反轉的救援", biome: "clockwork" },
+    { id: 3, code: "第三章", title: "孢光迴廊", subtitle: "迷霧中的雙眼", biome: "spore" },
+    { id: 4, code: "第四章", title: "封印書庫", subtitle: "提燈的真相與重逢", biome: "archive" },
+    { id: 5, code: "第五章", title: "裂隙豎井", subtitle: "破曉的領路人", biome: "rift" }
+  ],
+
+  BIOMES: {
+    sewer: {
+      id: "sewer",
+      name: "沉沒暗渠",
+      ceilTop: "#090C12",
+      ceilBot: "#161E2B",
+      floorNear: "#DDD7D3",
+      floorMid: "#B3A599",
+      wallNS: [39, 51, 70],
+      wallEW: [27, 36, 51],
+      trimRGB: [70, 96, 122],
+      moteColors: ["#C7B6A8", "#C5935A", "#E65A38"]
+    },
+    clockwork: {
+      id: "clockwork",
+      name: "鏽蝕機坊",
+      ceilTop: "#110E0D",
+      ceilBot: "#241E1C",
+      floorNear: "#DED5CC",
+      floorMid: "#AE9A88",
+      wallNS: [54, 48, 44],
+      wallEW: [38, 33, 31],
+      trimRGB: [197, 147, 90],
+      moteColors: ["#E65A38", "#C5935A", "#C7B6A8"]
+    },
+    spore: {
+      id: "spore",
+      name: "孢光迴廊",
+      ceilTop: "#081214",
+      ceilBot: "#14272B",
+      floorNear: "#D7DBD6",
+      floorMid: "#8FA39E",
+      wallNS: [32, 54, 56],
+      wallEW: [22, 39, 41],
+      trimRGB: [98, 168, 152],
+      moteColors: ["#77C7B2", "#E65A38", "#C5935A"]
+    },
+    archive: {
+      id: "archive",
+      name: "封印書庫",
+      ceilTop: "#0D0C18",
+      ceilBot: "#1F1D34",
+      floorNear: "#E2DCD5",
+      floorMid: "#B5A89C",
+      wallNS: [44, 41, 66],
+      wallEW: [30, 28, 48],
+      trimRGB: [197, 147, 90],
+      moteColors: ["#ECE7E4", "#C5935A", "#7A89B8"]
+    },
+    rift: {
+      id: "rift",
+      name: "裂隙豎井",
+      ceilTop: "#120B0D",
+      ceilBot: "#29181B",
+      floorNear: "#DFD6CE",
+      floorMid: "#A8938B",
+      wallNS: [52, 34, 38],
+      wallEW: [34, 22, 26],
+      trimRGB: [230, 90, 56],
+      moteColors: ["#E65A38", "#C5935A", "#F4EFEC"]
+    }
+  },
+
+  FLOORS: [
+    {
+      code: "教學",
+      name: "塌方通道",
+      act: 0,
+      biome: "sewer",
+      cols: 7,
+      rows: 3,
+      monsters: 1,
+      traps: 1,
+      chests: 1,
+      wallRatio: 0,
+      tutorial: true,
+      objective: "熟悉感官數字、嗅探與標記，爬出塌方通道。"
+    },
+    {
+      code: "B10F",
+      name: "沉沒暗渠",
+      act: 1,
+      biome: "sewer",
+      cols: 9,
+      rows: 9,
+      monsters: 5,
+      traps: 5,
+      chests: 4,
+      wallRatio: 0.22,
+      events: ["ev_echo_shell", "ev_b10_mural"],
+      objective: "穿越沉沒暗渠，調查微弱的傳聲信號並尋找上層階梯。"
+    },
+    {
+      code: "B09F",
+      name: "蓄水斷井",
+      act: 1,
+      biome: "sewer",
+      cols: 10,
+      rows: 9,
+      monsters: 6,
+      traps: 5,
+      chests: 4,
+      wallRatio: 0.22,
+      bossId: "boss_slimeking",
+      events: ["ev_noah_cry"],
+      campAfter: 1,
+      objective: "循著呼救聲尋找倖存者，擊敗盤踞斷井的黏液王！"
+    },
+    {
+      code: "B08F",
+      name: "齒輪迴廊",
+      act: 2,
+      biome: "clockwork",
+      cols: 10,
+      rows: 9,
+      monsters: 6,
+      traps: 6,
+      chests: 4,
+      wallRatio: 0.23,
+      levers: 1,
+      events: ["ev_radio_contact", "ev_clockwork_note"],
+      objective: "找出並拉下黃銅拉桿解開鐵閘，透過傳聲貝聯繫上方隊友。"
+    },
+    {
+      code: "B07F",
+      name: "鏽蝕機坊",
+      act: 2,
+      biome: "clockwork",
+      cols: 10,
+      rows: 10,
+      monsters: 7,
+      traps: 6,
+      chests: 5,
+      wallRatio: 0.23,
+      levers: 2,
+      bossId: "boss_clockwork",
+      events: ["ev_power_core"],
+      campAfter: 2,
+      objective: "拉下 2 處供能拉桿並擊敗發條哨兵長，為被困的小隊重啟閘門！"
+    },
+    {
+      code: "B06F",
+      name: "螢光溫室",
+      act: 3,
+      biome: "spore",
+      cols: 10,
+      rows: 10,
+      monsters: 7,
+      traps: 6,
+      chests: 5,
+      wallRatio: 0.23,
+      spores: 1,
+      events: ["ev_sian_cache", "ev_spore_diary"],
+      objective: "清除干擾感官的發光孢子囊，循著席恩留下的斥候記號前進。"
+    },
+    {
+      code: "B05F",
+      name: "孢光迴廊",
+      act: 3,
+      biome: "spore",
+      cols: 11,
+      rows: 10,
+      monsters: 8,
+      traps: 7,
+      chests: 5,
+      wallRatio: 0.24,
+      spores: 2,
+      bossId: "boss_mycelium",
+      events: ["ev_weaver_mural"],
+      campAfter: 3,
+      objective: "驅散兩處孢子干擾區，淨化溫室核心的菌潮女王！"
+    },
+    {
+      code: "B04F",
+      name: "舊營地遺址",
+      act: 4,
+      biome: "archive",
+      cols: 11,
+      rows: 10,
+      monsters: 8,
+      traps: 7,
+      chests: 5,
+      wallRatio: 0.24,
+      steles: 2,
+      events: ["ev_old_camp", "ev_noah_keepsake"],
+      objective: "啟動 2 座共鳴石碑，並在舊營地調查諾亞前探險隊的真相。"
+    },
+    {
+      code: "B03F",
+      name: "封印書庫",
+      act: 4,
+      biome: "archive",
+      cols: 11,
+      rows: 10,
+      monsters: 8,
+      traps: 7,
+      chests: 5,
+      wallRatio: 0.24,
+      steles: 3,
+      bossId: "boss_arbiter",
+      events: ["ev_starlight_lantern"],
+      campAfter: 4,
+      objective: "點亮 3 座共鳴石碑、探尋星輝提燈線索，擊敗書庫裁決者與隊友會合！"
+    },
+    {
+      code: "B02F",
+      name: "崩落迴廊",
+      act: 5,
+      biome: "rift",
+      cols: 11,
+      rows: 10,
+      monsters: 9,
+      traps: 8,
+      chests: 5,
+      wallRatio: 0.23,
+      levers: 1,
+      spores: 1,
+      partyAssist: true,
+      events: ["ev_vanguard_vow", "ev_final_supply"],
+      objective: "由米婭擔任領路人！借重小隊援護突破崩落迴廊，直奔最後一層！"
+    },
+    {
+      code: "B01F",
+      name: "遺蹟豎井",
+      act: 5,
+      biome: "rift",
+      cols: 12,
+      rows: 10,
+      monsters: 9,
+      traps: 8,
+      chests: 6,
+      wallRatio: 0.23,
+      steles: 2,
+      bossId: "boss_weaver",
+      partyAssist: true,
+      events: ["ev_final_echo"],
+      objective: "點亮最後的封印石碑，迎戰「深淵織霧者」，帶所有人重返天光！"
+    }
+  ],
 
   TRAPS: {
     rocks: {
       id: "rocks",
       name: "落石機關",
       mode: "qte",
-      baseDmg: 5,
-      desc: "頭頂石磚驟然鬆動，抓準時機翻滾避開落石！"
+      baseDmg: 4,
+      minAct: 0,
+      desc: "頭頂石磚驟然鬆動，抓準時機翻滾避開落石！",
+      codex: "暗渠最常見的重力壓板機關，石磚鬆動前會發出低沉碎石滾動聲。"
     },
     darts: {
       id: "darts",
       name: "暗箭牆壁",
       mode: "qte",
       baseDmg: 4,
-      desc: "牆縫傳出機括繃緊的輕響，看準間隙閃身躲箭！"
+      minAct: 1,
+      desc: "牆縫傳出機括繃緊的輕響，看準間隙閃身躲箭！",
+      codex: "藏於牆磚孔洞的彈簧箭匣，提前標記能預判發射方向。"
     },
     venom: {
       id: "venom",
       name: "毒霧噴口",
       mode: "dice",
-      dc: 8,
-      baseDmg: 5,
-      desc: "紫灰毒氣從地縫噴湧而出，進行 2D6 屏息抗性檢定！"
+      dc: 7,
+      baseDmg: 4,
+      poison: true,
+      minAct: 1,
+      desc: "紫灰毒氣從地縫噴湧而出，進行 2D6 屏息抗性檢定！",
+      codex: "地底沼氣與毒液混合的噴孔，不慎吸入會感到頭暈乏力。"
     },
     snare: {
       id: "snare",
@@ -123,108 +365,50 @@ window.AbyssSweeper.CONFIG = {
       mode: "dice",
       dc: 7,
       baseDmg: 4,
-      desc: "藏在碎石下的鏽鐵齒夾突然合攏，擲骰判定能否敏捷掙脫！"
+      minAct: 1,
+      desc: "藏在碎石下的鏽鐵齒夾突然合攏，擲骰判定能否敏捷掙脫！",
+      codex: "昔日探險者或防衛機關埋下的鐵夾，超重時更難抽腿。"
+    },
+    steam_valve: {
+      id: "steam_valve",
+      name: "高壓蒸汽閥",
+      mode: "sequence",
+      seqLen: 3,
+      baseDmg: 5,
+      minAct: 2,
+      desc: "炙熱蒸汽管線失壓嘶鳴！記住亮起順序，依序關閉洩壓符文閥！",
+      codex: "鏽蝕機坊的壓力保護閥，依序釋壓即可安全通行並回收零件。"
+    },
+    gear_press: {
+      id: "gear_press",
+      name: "齒輪軋壓板",
+      mode: "qte",
+      speedMult: 1.15,
+      baseDmg: 5,
+      minAct: 2,
+      desc: "兩側巨齒輪猛然合攏！抓住狹窄空隙側身穿過！",
+      codex: "速度較快的機械軋板，建議先嗅探或標記以大幅放寬安全區。"
+    },
+    spore_pod: {
+      id: "spore_pod",
+      name: "爆裂孢子囊",
+      mode: "dice",
+      dc: 8,
+      baseDmg: 5,
+      poison: true,
+      minAct: 3,
+      desc: "腳邊膨脹的螢光菌囊驟然炸裂！擲骰屏息避開毒孢子！",
+      codex: "孢光迴廊特有的陷阱植物，失敗會陷入持續中毒狀態。"
+    },
+    seal_beam: {
+      id: "seal_beam",
+      name: "封印符文陣",
+      mode: "sequence",
+      seqLen: 4,
+      baseDmg: 6,
+      minAct: 4,
+      desc: "古代防衛符文陣啟動！依序按下共鳴節點解除能量束！",
+      codex: "封印書庫與裂隙豎井的高階防禦陣列，提前偵破會縮減 1 步序列。"
     }
-  },
-
-  ITEMS: {
-    potion: {
-      id: "potion",
-      name: "治療藥水",
-      glyph: "+",
-      weight: 1,
-      context: "any",
-      desc: "回復 10 點生命值"
-    },
-    ration: {
-      id: "ration",
-      name: "行軍乾糧",
-      glyph: "糧",
-      weight: 1,
-      context: "explore",
-      desc: "回復 6 HP 並恢復 1 次嗅探"
-    },
-    pebble: {
-      id: "pebble",
-      name: "探路石子",
-      glyph: "石",
-      weight: 1,
-      context: "explore",
-      desc: "瞄準 4 格內 1 個迷霧格，安全窺探真相"
-    },
-    reveal_dust: {
-      id: "reveal_dust",
-      name: "透視粉塵",
-      glyph: "粉",
-      weight: 1,
-      context: "explore",
-      desc: "撒向周圍 3×3，安全顯現全部格"
-    },
-    firebomb: {
-      id: "firebomb",
-      name: "隊友火焰瓶",
-      glyph: "火",
-      weight: 2,
-      context: "combat",
-      desc: "戰鬥中造成 10 傷害並眩暈 1 回合"
-    },
-    smoke_bomb: {
-      id: "smoke_bomb",
-      name: "煙霧彈",
-      glyph: "煙",
-      weight: 1,
-      context: "combat",
-      desc: "100% 撤退回上一安全格"
-    },
-    disarm_kit: {
-      id: "disarm_kit",
-      name: "拆解工具",
-      glyph: "鉗",
-      weight: 1,
-      context: "trap",
-      desc: "陷阱判定中直接完美拆解"
-    }
-  },
-
-  GEAR: {
-    shortblade: {
-      id: "shortblade",
-      name: "隊長備用短劍",
-      weight: 1,
-      desc: "攻擊力 +2",
-      apply(hero) { hero.atk += 2; }
-    },
-    reinforced_pack: {
-      id: "reinforced_pack",
-      name: "加固帆布包",
-      weight: 0,
-      desc: "負重上限 +4，格擋減傷提升",
-      apply(hero) { hero.maxWeight += 4; hero.blockBonus = (hero.blockBonus || 0) + 0.1; }
-    },
-    swift_boots: {
-      id: "swift_boots",
-      name: "獸皮輕靴",
-      weight: 0,
-      desc: "陷阱安全區 +15%，擲骰 +1",
-      apply(hero) { hero.qteBonusPct += 15; hero.diceBonus += 1; }
-    },
-    party_charm: {
-      id: "party_charm",
-      name: "冒險團護身符",
-      weight: 0,
-      desc: "最大生命 +6 並回復 6 HP",
-      apply(hero) { hero.maxHp += 6; hero.hp = Math.min(hero.maxHp, hero.hp + 6); }
-    }
-  },
-
-  PARTY_NOTES: [
-    "隊長紙條：「別亂拆那個木盒，等我回來……好吧，如果是救命用，隨便拿！」",
-    "法師便籤：「火焰瓶搖晃太猛會炸，扔出去之後立刻摀住耳朵！」",
-    "斥候記號：「深淵裡的獸人鼻子比魔法水晶還靈，相信你聞到的數字。」",
-    "牧師布條：「藥水放最外側的夾層了，受了傷先喝，行李比不上人命。」",
-    "鐵匠草圖：「看到紅標先下手偷襲，哨兵的轉身慢得像生鏽的門軸。」",
-    "小隊徽章背面刻著一行小字：「一起出發，就必須一起回到地面。」",
-    "殘缺地圖：「往上數三層就能看見天光——我們在 B01F 上面等你。」",
-    "廚師乾糧袋：「多吃兩口！背著五個人行李爬樓梯可不是輕鬆活兒。」"
-  ]
+  }
 };

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" fill="none">
+  <!-- Monumental ancient archive backdrop -->
+  <rect width="960" height="540" fill="#141322"/>
+  <!-- Tall stone bookshelves & archive pillars -->
+  <rect x="0" y="0" width="150" height="540" fill="#1E1D34"/>
+  <rect x="810" y="0" width="150" height="540" fill="#1E1D34"/>
+  <rect x="180" y="24" width="94" height="420" fill="#252440"/>
+  <rect x="686" y="24" width="94" height="420" fill="#252440"/>
+  <!-- Gold scroll stripe motifs on shelves -->
+  <rect x="196" y="88" width="62" height="14" fill="#C5935A" opacity="0.7"/>
+  <rect x="196" y="158" width="62" height="14" fill="#46607A" opacity="0.8"/>
+  <rect x="196" y="228" width="62" height="14" fill="#C5935A" opacity="0.7"/>
+  <rect x="702" y="88" width="62" height="14" fill="#C5935A" opacity="0.7"/>
+  <rect x="702" y="158" width="62" height="14" fill="#46607A" opacity="0.8"/>
+  <rect x="702" y="228" width="62" height="14" fill="#C5935A" opacity="0.7"/>
+
+  <!-- Diagonal golden light shaft from upper archive dome -->
+  <polygon points="480,0 740,540 220,540" fill="#C5935A" opacity="0.16"/>
+  <polygon points="480,0 610,540 350,540" fill="#ECE7E4" opacity="0.14"/>
+
+  <!-- Floating Resonance Stone Tablets -->
+  <g transform="translate(310, 94)">
+    <polygon points="0,12 42,0 48,88 6,100" fill="#2B334E"/>
+    <polygon points="14,26 32,21 35,72 17,77" fill="#C5935A"/>
+  </g>
+  <g transform="translate(604, 86)">
+    <polygon points="6,0 48,12 42,100 0,88" fill="#2B334E"/>
+    <polygon points="18,22 36,27 33,76 15,71" fill="#E65A38"/>
+  </g>
+
+  <!-- Archive Floor -->
+  <polygon points="0,420 960,420 960,540 0,540" fill="#C7B6A8"/>
+  <polygon points="200,420 760,420 840,540 120,540" fill="#DDD7D3"/>
+
+  <!-- Central Starlight Lantern Altar & Radiant Starlight -->
+  <polygon points="434,420 526,420 540,468 420,468" fill="#171D26"/>
+  <polygon points="444,344 516,344 522,420 438,420" fill="#273346"/>
+  <circle cx="480" cy="272" r="108" fill="#C5935A" opacity="0.22"/>
+  <circle cx="480" cy="272" r="64" fill="#E65A38" opacity="0.28"/>
+  <polygon points="480,210 512,272 480,334 448,272" fill="#C5935A"/>
+  <polygon points="480,228 500,272 480,316 460,272" fill="#FFFDF9"/>
+  <polygon points="480,248 492,272 480,296 468,272" fill="#E65A38"/>
+
+  <!-- Left: Mia reaching in awe toward the Starlight Lantern / Echo Shell -->
+  <g transform="translate(274, 242)">
+    <rect x="-14" y="64" width="54" height="86" rx="6" fill="#171D26"/>
+    <polygon points="24,68 92,64 108,176 16,176" fill="#ECE7E4"/>
+    <polygon points="74,64 92,64 108,176 82,176" fill="#E65A38" opacity="0.72"/>
+    <polygon points="34,176 52,176 46,232 28,232" fill="#171D26"/>
+    <polygon points="62,176 80,176 88,232 70,232" fill="#171D26"/>
+    <!-- Raised arm toward light -->
+    <polygon points="88,82 146,54 152,66 94,98" fill="#ECE7E4"/>
+    <circle cx="58" cy="40" r="24" fill="#C7B6A8"/>
+    <polygon points="38,24 34,-6 56,16" fill="#C7B6A8"/>
+    <polygon points="40,20 38,2 51,16" fill="#E65A38"/>
+    <polygon points="64,16 84,-6 80,24" fill="#C7B6A8"/>
+    <polygon points="68,16 80,2 77,20" fill="#E65A38"/>
+  </g>
+
+  <!-- Right: Noah pointing upward at floating seal tablets -->
+  <g transform="translate(566, 250)">
+    <rect x="64" y="62" width="52" height="82" rx="6" fill="#171D26"/>
+    <polygon points="16,66 80,66 92,168 4,168" fill="#DDD7D3"/>
+    <polygon points="16,66 36,66 26,168 4,168" fill="#C5935A" opacity="0.5"/>
+    <polygon points="22,168 38,168 32,224 16,224" fill="#171D26"/>
+    <polygon points="50,168 66,168 74,224 58,224" fill="#171D26"/>
+    <polygon points="22,82 -24,38 -14,28 32,70" fill="#DDD7D3"/>
+    <circle cx="48" cy="38" r="23" fill="#B9A697"/>
+    <polygon points="28,22 24,-6 44,16" fill="#B9A697"/>
+    <polygon points="52,16 74,-6 70,22" fill="#B9A697"/>
+  </g>
+
+  <!-- Drifting golden archive motes -->
+  <polygon points="418,164 428,156 426,170" fill="#ECE7E4"/>
+  <polygon points="546,184 556,176 554,190" fill="#C5935A"/>
+  <polygon points="478,124 488,116 486,130" fill="#E65A38"/>
+</svg>
