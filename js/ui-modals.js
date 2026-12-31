@@ -35,6 +35,10 @@ window.AbyssSweeper.UIModals = (function () {
     card.dataset.kind = "story-event";
     const sp = CONFIG.CHARACTERS[ev.speaker] || CONFIG.CHARACTERS.mia;
 
+    const portrait = sp.id === "mia" && ev.pose
+      ? "assets/face-" + ev.pose + ".jpg"
+      : sp.face || ev.image || sp.portrait;
+
     function renderInitial() {
       const linesHtml = ev.lines.map((l) => `<p class="fev-line">${esc(l)}</p>`).join("");
       const choicesHtml = ev.choices.map((ch, idx) =>
@@ -52,7 +56,7 @@ window.AbyssSweeper.UIModals = (function () {
         <div class="event-body">
           <div class="fev-stage">
             <div class="fev-portrait">
-              <img src="${esc(ev.image || sp.portrait)}" alt="${esc(sp.name)}" />
+              <img src="${esc(portrait)}" alt="${esc(sp.name)}" />
             </div>
             <div class="fev-lines">${linesHtml}</div>
           </div>
@@ -104,6 +108,7 @@ window.AbyssSweeper.UIModals = (function () {
     if (!ov) return;
     const campCfg = Camp.getCampConfig(campId);
     activeCampTab = "talk";
+    let speaker = null;
     activeCampSpeech = campCfg.intro;
 
     function render() {
@@ -123,7 +128,7 @@ window.AbyssSweeper.UIModals = (function () {
           const sp = CONFIG.CHARACTERS[t.speaker] || CONFIG.CHARACTERS.noah;
           return `
             <button type="button" class="camp-talk-btn${isDone ? " done" : ""}" data-talk-id="${t.id}">
-              <img class="camp-talk-ava" src="${esc(sp.happyPortrait || sp.portrait)}" alt="${esc(sp.name)}" />
+              <img class="camp-talk-ava" src="${esc(sp.face)}" alt="${esc(sp.name)}" />
               <div class="camp-talk-meta">
                 <strong>${esc(t.label)}</strong>
                 <small>${isDone ? "已完成對話（可再次回顧）" : "點擊傾聽並獲得營地小禮"}</small>
@@ -134,7 +139,7 @@ window.AbyssSweeper.UIModals = (function () {
         }).join("");
 
         paneHtml = `
-          <div class="camp-dialogue-box">${esc(activeCampSpeech)}</div>
+          <div class="camp-dialogue-box">${speaker ? `<img src="${esc(speaker.id === "mia" ? "assets/face-happy.jpg" : speaker.face)}" alt="${esc(speaker.name)}" />` : ""}<span>${esc(activeCampSpeech)}</span></div>
           <div class="camp-talk-list">${talkBtns}</div>
         `;
       } else if (activeCampTab === "craft") {
@@ -290,6 +295,7 @@ window.AbyssSweeper.UIModals = (function () {
           const talk = campCfg.talks.find((x) => x.id === tid);
           if (!talk) return;
           Audio.radio();
+          speaker = CONFIG.CHARACTERS[talk.speaker];
           activeCampSpeech = talk.text;
           state.campTalksDone = state.campTalksDone || [];
           if (!state.campTalksDone.includes(tid)) {
@@ -522,7 +528,7 @@ window.AbyssSweeper.UIModals = (function () {
     const ov = document.getElementById("end-overlay");
     const isTrueEnd = !!(victory && opts && opts.trueEnding);
     const imgSrc = victory
-      ? (isTrueEnd ? "assets/story-true-ending.svg" : "assets/story-victory.jpg")
+      ? (isTrueEnd ? "assets/story-true-ending.jpg" : "assets/story-victory.jpg")
       : "assets/story-defeat.jpg";
 
     document.getElementById("end-img").setAttribute("src", imgSrc);

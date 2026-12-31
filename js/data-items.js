@@ -171,21 +171,21 @@ window.AbyssSweeper.ITEMS_DATA = {
       id: "reinforced_pack",
       name: "加固帆布包",
       weight: 0,
-      desc: "負重上限 +4，格擋減傷 +10%",
+      desc: "負重上限 +4，格擋減傷率提高 10 個百分點",
       apply(hero) { hero.maxWeight += 4; hero.blockBonus = (hero.blockBonus || 0) + 0.1; }
     },
     swift_boots: {
       id: "swift_boots",
       name: "獸皮輕靴",
       weight: 0,
-      desc: "陷阱安全區 +15%，擲骰 +1",
+      desc: "時機條安全區加寬 15 個百分點，擲骰 +1",
       apply(hero) { hero.qteBonusPct += 15; hero.diceBonus += 1; }
     },
     party_charm: {
       id: "party_charm",
       name: "冒險團護身符",
       weight: 0,
-      desc: "最大生命 +6 並回復 6 HP",
+      desc: "生命上限 +6，取得時回復 6 點生命",
       apply(hero) { hero.maxHp += 6; hero.hp = Math.min(hero.maxHp, hero.hp + 6); }
     },
     freya_lens: {
@@ -199,21 +199,21 @@ window.AbyssSweeper.ITEMS_DATA = {
       id: "sian_cloak",
       name: "斥候暗影披肩",
       weight: 0,
-      desc: "先手偷襲傷害額外 +3，撤退成功率提升",
+      desc: "偷襲傷害 +3，撤退成功率提高 15 個百分點",
       apply(hero) { hero.ambushBonus = (hero.ambushBonus || 0) + 3; hero.fleeBonus = (hero.fleeBonus || 0) + 0.15; }
     },
     captain_buckler: {
       id: "captain_buckler",
       name: "格雷的圓盾扣",
       weight: 1,
-      desc: "最大生命 +5，舉包格擋反震傷害 +2",
+      desc: "生命上限 +5，格擋反震傷害 +2，取得時回復 5 點生命",
       apply(hero) { hero.maxHp += 5; hero.hp = Math.min(hero.maxHp, hero.hp + 5); hero.counterBonus = (hero.counterBonus || 0) + 2; }
     },
     brass_compass: {
       id: "brass_compass",
       name: "古代黃銅羅盤",
       weight: 0,
-      desc: "階梯與重要地標感應距離加倍，擲骰 +1",
+      desc: "階梯感應距離從 5 格提高到 9 格，擲骰 +1",
       apply(hero) { hero.compassRange = 9; hero.diceBonus += 1; }
     },
     noah_harness: {
@@ -228,7 +228,7 @@ window.AbyssSweeper.ITEMS_DATA = {
       name: "星輝提燈（修復）",
       weight: 0,
       isKeyRelic: true,
-      desc: "真結局關鍵聖遺物：照破終局 Boss 黑霧、最大生命 +8、攻擊力 +2",
+      desc: "看穿最終首領的黑霧。生命上限 +8，攻擊力 +2，取得時回復 8 點生命",
       apply(hero) {
         hero.maxHp += 8;
         hero.hp = Math.min(hero.maxHp, hero.hp + 8);

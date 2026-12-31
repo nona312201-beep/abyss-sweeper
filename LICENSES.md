@@ -26,3 +26,12 @@
   - `stairs.mp3` (`stone-wall-slide1`)
   - `victory.mp3` (`trumpet1`)
   - `defeat.mp3` (`curse-melody1`)
+
+## 新增的遊戲美術
+
+以下素材使用 OpenAI 圖像生成工具，依本專案的角色與場景設定製作。
+
+- 對話肖像與劇情插畫包含 `face-*.jpg`，以及 `story-` 開頭的 camp、radio、reunion、true-ending、sewer、clockwork、spore、archive、rift、lantern 等 JPG 圖片。
+- 敵人插畫包含 `boss-arbiter.jpg` 以及 `enemy-` 開頭的 leech、puppet、moth、wanderer、obsidian 等 JPG 圖片。
+- 迷宮材質與物件圖集包含 `walls.jpg`、`panels.jpg`、`ground.jpg`、`props.png` 和 `creatures.png`。
+- 戰場背景為 `arena-0.jpg` 至 `arena-5.jpg`。五張 `battle-*.png` 首領戰鬥圖依原本的首領插畫製作。

@@ -115,12 +115,72 @@ window.AbyssSweeper.FPV = (function () {
     return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   }
 
-  function rgbMix(rgb, targetRgb, f) {
-    const k = Math.max(0, Math.min(1, f));
-    const r = Math.round(rgb[0] + (targetRgb[0] - rgb[0]) * k);
-    const g = Math.round(rgb[1] + (targetRgb[1] - rgb[1]) * k);
-    const b = Math.round(rgb[2] + (targetRgb[2] - rgb[2]) * k);
-    return `rgb(${r},${g},${b})`;
+  // 三張圖集依章節排列。只使用畫布繪製，直接開啟本機 HTML 也能載入。
+  const atlases = {};
+  // 同章兩層共用建材，用光源與牆面配置區別樓層。
+  const floorLights = [
+    "#ffb46b18", "#48a4ca20", "#3b62c526", "#ffb45b20", "#ff643324", "#55efbf1c",
+    "#418a9a2b", "#ffbf6420", "#926aff29", "#ff623321", "#d0375b24"
+  ];
+  let materials = null;
+  function getMaterials(act) {
+    if (materials?.act === act) return materials;
+    const tiles = {};
+    for (const name of ["walls", "panels", "ground"]) {
+      if (!atlases[name]) {
+        atlases[name] = new Image();
+        atlases[name].src = "assets/" + name + ".jpg";
+      }
+      const img = atlases[name];
+      if (!img.complete || !img.naturalWidth) return null;
+      const tile = document.createElement("canvas");
+      tile.width = tile.height = 512;
+      const x = (act % 3) * 512;
+      const y = Math.floor(act / 3) * 512;
+      tile.getContext("2d").drawImage(img, x + 2, y + 2, 508, 508, 0, 0, 512, 512);
+      tiles[name] = tile;
+    }
+    const patch = document.createElement("canvas");
+    patch.width = 1536;
+    patch.height = 1152;
+    const ground = patch.getContext("2d");
+    ground.fillStyle = ground.createPattern(tiles.ground, "repeat");
+    materials = { act, walls: tiles.walls, panels: tiles.panels, groundTile: tiles.ground, patch, ground };
+    return materials;
+  }
+
+  // 將地面紋理轉到鏡頭座標，依每條掃描線與地平線的距離做透視投影。
+  function drawGround(mat, w, h, horizon, dirX, dirY, fov) {
+    const { patch, ground } = mat;
+    const unit = 192;
+    if (mat.x !== cam.x || mat.y !== cam.y || mat.angle !== cam.angle) {
+      const k = unit / mat.groundTile.width;
+      ground.setTransform(-dirY * k, -dirX * k, dirX * k, -dirY * k,
+        patch.width / 2 + unit * (dirY * cam.x - dirX * cam.y),
+        patch.height + unit * (dirX * cam.x + dirY * cam.y));
+      ground.fillRect((cam.x - 8) * 512, (cam.y - 8) * 512, 8192, 8192);
+      mat.x = cam.x;
+      mat.y = cam.y;
+      mat.angle = cam.angle;
+    }
+    const height = h * 0.49;
+    const start = Math.ceil(height / 5.5);
+    for (let row = start; row <= Math.max(horizon, h - horizon); row += 2) {
+      const d = unit * height / row;
+      const span = 2 * d * fov;
+      const x = patch.width / 2 - span / 2 + cam.swayX * span / w;
+      const y = patch.height - d;
+      const strip = Math.max(1, d * 2 / (row + 2));
+      ctx.drawImage(patch, x, y, span, strip, 0, Math.floor(horizon) + row, w, 2.2);
+      ctx.drawImage(patch, x, y, span, strip, 0, Math.floor(horizon) - row - 2, w, 2.2);
+    }
+    const shade = ctx.createLinearGradient(0, 0, 0, h);
+    shade.addColorStop(0, "rgba(5,7,16,.65)");
+    shade.addColorStop(.38, "#080c16");
+    shade.addColorStop(.60, "#080c16");
+    shade.addColorStop(1, "rgba(5,7,16,.08)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, w, h);
   }
 
   function isUnexplored(tile) {
@@ -174,7 +234,7 @@ window.AbyssSweeper.FPV = (function () {
 
   function drawScene(ts) {
     rafId = requestAnimationFrame(drawScene);
-    if (!canvas || !ctx || !stateRef) return;
+    if (!canvas || !ctx || !stateRef || stateRef.phase === "combat") return;
 
     if (!lastTs) lastTs = ts;
     const dt = Math.min(0.05, (ts - lastTs) / 1000);
@@ -219,28 +279,16 @@ window.AbyssSweeper.FPV = (function () {
     const planeX = -dirY * fovScale;
     const planeY =  dirX * fovScale;
 
-    const posPhase = (cam.x * dirX + cam.y * dirY);
-    const fracPhase = posPhase - Math.floor(posPhase);
-    ctx.strokeStyle = "rgba(23, 29, 38, 0.28)";
-    ctx.lineWidth = 1.25;
-    for (let k = 0; k < 7; k++) {
-      const dist = (k + (1 - fracPhase)) + 0.15;
-      if (dist <= 0.25) continue;
-      const sy = horizonY + (h * 0.52) / dist;
-      if (sy > horizonY + 2 && sy < h) {
-        ctx.beginPath();
-        ctx.moveTo(0, sy);
-        ctx.lineTo(w, sy);
-        ctx.stroke();
-      }
-    }
+    const floor = window.AbyssSweeper.CONFIG.FLOORS[stateRef.floorIndex];
+    const mat = getMaterials(floor.act);
+    if (mat) drawGround(mat, w, h, horizonY, dirX, dirY, fovScale);
 
-    // 2. Column DDA Raycasting with Pitch-Black Unexplored Fog
+    // 牆面和光照沿射線取樣，未探查區域的物件仍由深度緩衝區遮蔽。
     const colStep = 2;
     const numCols = Math.ceil(w / colStep);
     const zBuffer = new Float32Array(numCols);
     const fogEntries = new Float32Array(numCols);
-    const FOG_RGB = [5, 7, 11];
+    ctx.imageSmoothingEnabled = false;
 
     for (let i = 0; i < numCols; i++) {
       const screenX = i * colStep;
@@ -317,71 +365,32 @@ window.AbyssSweeper.FPV = (function () {
       let wallX = side === 0 ? (cam.y + perpDist * rayDirY) : (cam.x + perpDist * rayDirX);
       wallX -= Math.floor(wallX);
 
-      const lineH = Math.round((h * 0.98) / perpDist);
-      const drawTop = horizonY - lineH * 0.5;
-      const drawBot = horizonY + lineH * 0.5;
-
-      const distDark = Math.min(0.84, perpDist / 5.4);
-      const inBlackFog = fogDist > 0 && perpDist >= fogDist;
-      const fogDark = inBlackFog ? Math.min(0.96, 0.72 + (perpDist - fogDist) * 0.22) : distDark;
-
-      const baseRGB = side === 1 ? biome.wallNS : biome.wallEW;
-      const isPillarSeam = wallX < 0.035 || wallX > 0.965;
-      const isMidPanel = Math.abs(wallX - 0.5) < 0.012;
-
-      ctx.fillStyle = isPillarSeam
-        ? rgbMix([11, 15, 22], FOG_RGB, fogDark)
-        : isMidPanel
-          ? rgbMix([18, 24, 35], FOG_RGB, fogDark)
-          : rgbMix(baseRGB, FOG_RGB, fogDark);
-      ctx.fillRect(screenX, drawTop, colStep + 0.4, lineH);
-
-      if (lineH > 16) {
-        const capH = Math.max(2, lineH * 0.11);
-        ctx.fillStyle = rgbMix([12, 16, 24], FOG_RGB, Math.min(0.98, fogDark + 0.15));
-        ctx.fillRect(screenX, drawTop, colStep + 0.4, capH);
-        ctx.fillRect(screenX, drawBot - capH, colStep + 0.4, capH);
-
-        if (!inBlackFog) {
-          ctx.fillStyle = rgbMix(biome.trimRGB, FOG_RGB, distDark);
-          ctx.fillRect(screenX, drawTop + lineH * 0.15, colStep + 0.4, Math.max(1.5, lineH * 0.045));
-          // Extra archive bookshelf ribs or rift crack stripe
-          if (currentBiomeId === "archive" && (Math.abs(wallX - 0.25) < 0.015 || Math.abs(wallX - 0.75) < 0.015)) {
-            ctx.fillStyle = rgbMix([197, 147, 90], FOG_RGB, Math.min(0.9, distDark + 0.25));
-            ctx.fillRect(screenX, drawTop + lineH * 0.22, colStep + 0.4, lineH * 0.58);
-          } else if (currentBiomeId === "clockwork" && Math.abs(wallX - 0.5) < 0.03) {
-            ctx.fillStyle = rgbMix([197, 147, 90], FOG_RGB, Math.min(0.9, distDark + 0.3));
-            ctx.fillRect(screenX, drawTop + lineH * 0.44, colStep + 0.4, lineH * 0.12);
-          }
-        }
+      const lineH = Math.ceil((h * 0.98) / perpDist);
+      const drawTop = Math.floor(horizonY - lineH * 0.5);
+      const fog = fogDist > 0 ? (perpDist - fogDist) * 0.18 : 0;
+      const seam = Math.max(0, 1 - Math.min(wallX, 1 - wallX) * 16);
+      const shadow = Math.min(.96, .105 * perpDist + .14 * side + fog + seam * .16);
+      if (mat) {
+        const accent = (mapX * 7 + mapY * 11 + stateRef.floorIndex + side) % 3 === 0;
+        const tex = accent ? mat.walls : mat.panels;
+        const u = (side === 0 ? rayDirX < 0 : rayDirY > 0) ? 1 - wallX : wallX;
+        ctx.drawImage(tex, Math.floor(u * 510), 0, 2, 512, screenX, drawTop, colStep + .4, lineH);
+      } else {
+        ctx.fillStyle = "rgb(" + (side === 1 ? biome.wallNS : biome.wallEW).join(",") + ")";
+        ctx.fillRect(screenX, drawTop, colStep + .4, lineH);
       }
-
-      if (fogDist > 0) {
-        const fogLineH = (h * 0.98) / fogDist;
-        const fogTop = horizonY - fogLineH * 0.5;
-        const fogBot = horizonY + fogLineH * 0.5;
-        const wave = Math.sin(nowSec * 1.9 + screenX * 0.035) * (fogLineH * 0.035);
-        const spill = Math.min(36, fogLineH * 0.14);
-
-        const mistGrad = ctx.createLinearGradient(0, fogTop - spill * 0.4, 0, fogBot + spill);
-        mistGrad.addColorStop(0, "rgba(4, 6, 10, 0.95)");
-        mistGrad.addColorStop(0.45, "rgba(5, 7, 11, 0.98)");
-        mistGrad.addColorStop(0.84, "rgba(5, 7, 11, 0.96)");
-        mistGrad.addColorStop(1, "rgba(5, 7, 11, 0)");
-        ctx.fillStyle = mistGrad;
-        ctx.fillRect(screenX, fogTop - wave - spill * 0.3, colStep + 0.4, fogLineH + wave + spill * 1.3);
-
-        if ((i % 3) === 0) {
-          const wispY = horizonY + Math.sin(nowSec * 1.3 + i * 0.22) * (fogLineH * 0.24);
-          ctx.fillStyle = currentBiomeId === "spore"
-            ? "rgba(70, 148, 134, 0.22)"
-            : currentBiomeId === "rift"
-              ? "rgba(180, 62, 42, 0.18)"
-              : "rgba(42, 56, 78, 0.2)";
-          ctx.fillRect(screenX, wispY, colStep + 1, Math.max(5, fogLineH * 0.09));
-        }
-      }
+      ctx.fillStyle = "#060914";
+      ctx.globalAlpha = shadow;
+      ctx.fillRect(screenX, drawTop, colStep + .4, lineH);
+      ctx.globalAlpha = 1;
     }
+    ctx.imageSmoothingEnabled = true;
+    const light = ctx.createRadialGradient(w / 2, horizonY, 0, w / 2, horizonY, Math.hypot(w, h) * .52);
+    light.addColorStop(0, floorLights[stateRef.floorIndex] || "#ffb66212");
+    light.addColorStop(.58, "rgba(8,9,16,.05)");
+    light.addColorStop(1, "rgba(4,5,12,.63)");
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, w, h);
 
     // 3. Depth-Sorted 3D World Sprites
     const sprites = [];
@@ -397,9 +406,8 @@ window.AbyssSweeper.FPV = (function () {
 
         const unexplored = isUnexplored(t);
         let kind = null;
-        if (unexplored) {
-          if (t.flag) kind = `flag_${t.flag}`;
-        } else if (t.content === "stairs") {
+        if (unexplored) continue;
+        if (t.content === "stairs") {
           kind = stairsLocked ? "stairs_locked" : (t.bossId && !t.bossCleared ? "boss_gate" : "stairs");
         } else if (!t.cleared && t.content !== "empty") {
           kind = t.content; // monster | trap | chest | event | lever | spore | stele
@@ -427,17 +435,16 @@ window.AbyssSweeper.FPV = (function () {
       if (transformY > zBuffer[clampedCol] + 0.12) continue;
 
       const fogAtCol = fogEntries[clampedCol];
-      if (!sp.kind.startsWith("flag_") && fogAtCol > 0 && transformY > fogAtCol + 0.15) continue;
+      if (fogAtCol > 0 && transformY > fogAtCol + 0.15) continue;
 
       const rawSpH = (h * 0.98) / transformY;
       // Enforce minimum visible object height >= 38px and ~12% of canvas height so no tiny <32px objects appear
       const minObjH = Math.max(38, h * 0.12);
       const spH = Math.max(rawSpH, minObjH * 2.1);
       const floorY = horizonY + rawSpH * 0.5;
-      const ceilY  = horizonY - rawSpH * 0.5;
       const fade = Math.max(0.38, 1 - transformY / 6.5);
 
-      drawSpriteGraphic(sp.kind, screenX, ceilY, floorY, spH, fade, nowSec, h);
+      drawSpriteGraphic(sp, screenX, floorY, spH, fade, nowSec);
     }
 
     // 4. Floating Biome Particles (ambient atmospheric motes)
@@ -456,7 +463,7 @@ window.AbyssSweeper.FPV = (function () {
     const fv = FACING_VECS[((stateRef.facing || 0) % 4 + 4) % 4];
     const compassFs = Math.max(15, Math.min(20, Math.round(h * 0.024)));
     const pillH = Math.max(36, compassFs + 18);
-    const labelText = `${biome.name} · ${fv.label}`;
+    const labelText = `${floor.name} · ${fv.label}`;
     ctx.font = `900 ${compassFs}px "PingFang TC", "Microsoft JhengHei", sans-serif`;
     const pillW = Math.max(200, Math.round(ctx.measureText(labelText).width + 36));
     const px = w * 0.5 - pillW / 2;
@@ -478,209 +485,57 @@ window.AbyssSweeper.FPV = (function () {
     ctx.fillText(labelText, w * 0.5, py + pillH / 2 + 0.5);
   }
 
-  function drawSpriteGraphic(kind, cx, ceilY, floorY, spH, fade, nowSec, canvasH) {
+  const propNames = ["chest", "trap", "event", "lever", "stele", "spore", "stairs", "stairs_locked", "boss_gate"];
+  const monsters = ["slime", "bat", "leech", "sentinel", "gearbug", "clock_archer",
+    "spore_stalker", "mist_moth", "golem", "stalker", "hound", "rift_guard"];
+  // 圖集各列的留白不同，用實際邊界取樣，避免相鄰翅膀或武器露出。
+  const creatureX = [[0, 338, 741, 1070, 1448], [0, 361, 715, 1076, 1448], [0, 363, 719, 1068, 1448]];
+  const creatureY = [0, 349, 703, 1086];
+  const props = new Image();
+  props.src = "assets/props.png";
+  const creatures = new Image();
+  creatures.src = "assets/creatures.png";
+
+  // 戰鬥特寫和走廊共用魔物圖集與切格座標。
+  function creatureFrame(id) {
+    const index = monsters.indexOf(id);
+    if (index < 0) return null;
+    const col = index % 4;
+    const row = Math.floor(index / 4);
+    const x = creatureX[row][col];
+    const y = creatureY[row];
+    return { image: creatures, x, y, w: creatureX[row][col + 1] - x, h: creatureY[row + 1] - y };
+  }
+
+  function drawSpriteGraphic({ kind, tile }, cx, floorY, spH, fade, nowSec) {
+    const enemy = kind === "monster";
+    const atlas = enemy ? creatures : props;
+    const index = enemy ? monsters.indexOf(tile.entityId) : propNames.indexOf(kind);
+
+    const gate = !enemy && index >= 6;
+    const airborne = ["mist_moth", "bat"].includes(tile.entityId);
+    const size = spH * (gate ? .91 : enemy || kind === "stele" ? .62 : .48);
+    const bob = Math.sin(nowSec * 3.4) * size * .025;
+    const lift = airborne ? size * .38 + bob : kind === "event" ? size * .13 + bob : 0;
+    const base = floorY - spH * .075;
     ctx.save();
     ctx.globalAlpha = fade;
-    const minPrimary = Math.max(36, (canvasH || 600) * 0.11);
-
-    if (kind === "stairs" || kind === "stairs_locked" || kind === "boss_gate") {
-      const shaftW = spH * 0.55;
-      ctx.fillStyle = kind === "boss_gate"
-        ? "rgba(230, 90, 56, 0.25)"
-        : kind === "stairs_locked"
-          ? "rgba(70, 96, 122, 0.22)"
-          : "rgba(197, 147, 90, 0.28)";
-      ctx.beginPath();
-      ctx.moveTo(cx - shaftW * 0.3, ceilY);
-      ctx.lineTo(cx + shaftW * 0.3, ceilY);
-      ctx.lineTo(cx + shaftW * 0.65, floorY);
-      ctx.lineTo(cx - shaftW * 0.65, floorY);
-      ctx.closePath();
-      ctx.fill();
-
-      for (let s = 0; s < 4; s++) {
-        const sw = spH * (0.48 - s * 0.08);
-        const sh = spH * 0.085;
-        const sy = floorY - sh * (s + 1);
-        ctx.fillStyle = s % 2 === 0 ? BASE_PAL.gold : "#E0D4C9";
-        ctx.fillRect(cx - sw / 2, sy, sw, sh);
-        ctx.strokeStyle = BASE_PAL.ink;
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(cx - sw / 2, sy, sw, sh);
-      }
-
-      if (kind === "stairs_locked") {
-        // Iron gate bars across stairs
-        ctx.fillStyle = "#171D26";
-        for (let b = -2; b <= 2; b++) {
-          ctx.fillRect(cx + b * spH * 0.09 - 2, floorY - spH * 0.55, 4, spH * 0.55);
-        }
-        ctx.fillStyle = BASE_PAL.gold;
-        ctx.fillRect(cx - spH * 0.07, floorY - spH * 0.32, spH * 0.14, spH * 0.14);
-      } else if (kind === "boss_gate") {
-        // Ominous vermilion boss sigil floating over stairs
-        const pulse = Math.sin(nowSec * 4) * 3;
-        const r = spH * 0.14;
-        ctx.fillStyle = BASE_PAL.red;
-        ctx.beginPath();
-        ctx.moveTo(cx, floorY - spH * 0.54 - r + pulse);
-        ctx.lineTo(cx + r, floorY - spH * 0.54 + pulse);
-        ctx.lineTo(cx, floorY - spH * 0.54 + r + pulse);
-        ctx.lineTo(cx - r, floorY - spH * 0.54 + pulse);
-        ctx.closePath();
-        ctx.fill();
-      }
-    } else if (kind === "chest") {
-      const cw = Math.max(minPrimary, spH * 0.36);
-      const ch = Math.max(minPrimary * 0.78, spH * 0.26);
-      const x0 = cx - cw / 2;
-      const y0 = floorY - ch;
-      ctx.fillStyle = BASE_PAL.gold;
-      ctx.fillRect(x0, y0, cw, ch);
-      ctx.fillStyle = BASE_PAL.ink;
-      ctx.fillRect(x0, y0 + ch * 0.34, cw, ch * 0.14);
-      ctx.fillStyle = BASE_PAL.red;
-      ctx.fillRect(cx - cw * 0.11, y0 + ch * 0.28, cw * 0.22, ch * 0.28);
-      ctx.strokeStyle = BASE_PAL.ink;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x0, y0, cw, ch);
-    } else if (kind === "event") {
-      // Amber story shrine / landmark beacon
-      const bob = Math.sin(nowSec * 3.0) * 3;
-      const pw = spH * 0.18;
-      const ph = spH * 0.38;
-      ctx.fillStyle = "#171D26";
-      ctx.fillRect(cx - pw / 2, floorY - ph, pw, ph);
-      ctx.fillStyle = BASE_PAL.gold;
-      ctx.beginPath();
-      ctx.moveTo(cx, floorY - ph - spH * 0.18 + bob);
-      ctx.lineTo(cx + spH * 0.1, floorY - ph - spH * 0.08 + bob);
-      ctx.lineTo(cx, floorY - ph + spH * 0.02 + bob);
-      ctx.lineTo(cx - spH * 0.1, floorY - ph - spH * 0.08 + bob);
-      ctx.closePath();
-      ctx.fill();
-    } else if (kind === "lever") {
-      const lw = spH * 0.24;
-      const lh = spH * 0.24;
-      ctx.fillStyle = "#171D26";
-      ctx.fillRect(cx - lw / 2, floorY - lh * 0.5, lw, lh * 0.5);
-      ctx.strokeStyle = BASE_PAL.gold;
-      ctx.lineWidth = Math.max(3, spH * 0.04);
-      ctx.beginPath();
-      ctx.moveTo(cx, floorY - lh * 0.45);
-      ctx.lineTo(cx + lw * 0.45, floorY - lh * 1.45);
-      ctx.stroke();
-      ctx.fillStyle = BASE_PAL.red;
-      ctx.beginPath();
-      ctx.arc(cx + lw * 0.45, floorY - lh * 1.45, Math.max(4, spH * 0.05), 0, Math.PI * 2);
-      ctx.fill();
-    } else if (kind === "spore") {
-      const pulse = 1 + Math.sin(nowSec * 3.6) * 0.08;
-      const sw = spH * 0.34 * pulse;
-      const sh = spH * 0.34 * pulse;
-      ctx.fillStyle = "#172628";
-      ctx.fillRect(cx - sw * 0.18, floorY - sh * 0.6, sw * 0.36, sh * 0.6);
-      ctx.fillStyle = BASE_PAL.spore;
-      ctx.beginPath();
-      ctx.moveTo(cx - sw * 0.55, floorY - sh * 0.5);
-      ctx.lineTo(cx, floorY - sh * 1.15);
-      ctx.lineTo(cx + sw * 0.55, floorY - sh * 0.5);
-      ctx.closePath();
-      ctx.fill();
-      ctx.fillStyle = BASE_PAL.red;
-      ctx.fillRect(cx - sw * 0.1, floorY - sh * 0.72, sw * 0.2, sh * 0.12);
-    } else if (kind === "stele") {
-      const sw = spH * 0.22;
-      const sh = spH * 0.52;
-      ctx.fillStyle = "#202338";
-      ctx.fillRect(cx - sw / 2, floorY - sh, sw, sh);
-      ctx.strokeStyle = BASE_PAL.gold;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(cx - sw / 2, floorY - sh, sw, sh);
-      ctx.fillStyle = BASE_PAL.gold;
-      ctx.fillRect(cx - sw * 0.16, floorY - sh * 0.75, sw * 0.32, sh * 0.45);
-    } else if (kind === "trap") {
-      const tw = spH * 0.42;
-      const th = spH * 0.09;
-      ctx.fillStyle = BASE_PAL.blue;
-      ctx.beginPath();
-      ctx.moveTo(cx - tw * 0.5, floorY);
-      ctx.lineTo(cx - tw * 0.34, floorY - th);
-      ctx.lineTo(cx + tw * 0.34, floorY - th);
-      ctx.lineTo(cx + tw * 0.5, floorY);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = BASE_PAL.ink;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      ctx.fillStyle = BASE_PAL.cream;
-      for (let i = -1; i <= 1; i++) {
-        const sx = cx + i * tw * 0.2;
-        ctx.beginPath();
-        ctx.moveTo(sx - tw * 0.06, floorY - th * 0.6);
-        ctx.lineTo(sx, floorY - th * 2.2);
-        ctx.lineTo(sx + tw * 0.06, floorY - th * 0.6);
-        ctx.closePath();
-        ctx.fill();
-      }
-    } else if (kind === "monster") {
-      const bob = Math.sin(nowSec * 4.2) * (spH * 0.02);
-      const mw = spH * 0.4;
-      const mh = spH * 0.52;
-      const my = floorY - mh + bob;
-
-      ctx.fillStyle = "#121720";
-      ctx.beginPath();
-      ctx.moveTo(cx, my);
-      ctx.lineTo(cx + mw * 0.48, my + mh * 0.28);
-      ctx.lineTo(cx + mw * 0.36, floorY);
-      ctx.lineTo(cx - mw * 0.36, floorY);
-      ctx.lineTo(cx - mw * 0.48, my + mh * 0.28);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = BASE_PAL.blue;
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-
-      ctx.fillStyle = BASE_PAL.red;
-      const eyeY = my + mh * 0.34;
-      const eyeH = mh * 0.09;
-      ctx.beginPath();
-      ctx.moveTo(cx - mw * 0.24, eyeY);
-      ctx.lineTo(cx - mw * 0.04, eyeY + eyeH);
-      ctx.lineTo(cx - mw * 0.22, eyeY + eyeH * 1.15);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(cx + mw * 0.24, eyeY);
-      ctx.lineTo(cx + mw * 0.04, eyeY + eyeH);
-      ctx.lineTo(cx + mw * 0.22, eyeY + eyeH * 1.15);
-      ctx.closePath();
-      ctx.fill();
-    } else if (kind.startsWith("flag_")) {
-      const flagType = kind.slice(5);
-      const sz = Math.max(36, Math.min(64, Math.max(minPrimary * 0.85, spH * 0.26)));
-      const fy = floorY - spH * 0.44 + Math.sin(nowSec * 3.2) * 3;
-      ctx.globalAlpha = Math.min(1, fade + 0.28);
-      ctx.fillStyle = flagType === "monster" ? BASE_PAL.red : flagType === "trap" ? BASE_PAL.blue : BASE_PAL.gold;
-      ctx.fillRect(cx - sz / 2, fy - sz / 2, sz, sz);
-      ctx.strokeStyle = "#FFF";
-      ctx.lineWidth = 2.5;
-      ctx.strokeRect(cx - sz / 2, fy - sz / 2, sz, sz);
-      const flagFs = Math.max(18, Math.round(sz * 0.55));
-      ctx.font = `900 ${flagFs}px "PingFang TC", "Microsoft JhengHei", sans-serif`;
+    ctx.fillStyle = "rgba(4,6,10,.68)";
+    ctx.beginPath();
+    ctx.ellipse(cx, base, size * .43, size * .07, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (atlas.complete && atlas.naturalWidth && index >= 0) {
+      const { x: sx, y: sy, w: sw, h: sh } = enemy ? creatureFrame(tile.entityId) :
+        { x: index % 3 * 418, y: Math.floor(index / 3) * 418, w: 418, h: 418 };
+      const width = size * sw / sh;
+      ctx.drawImage(atlas, sx, sy, sw, sh,
+        cx - width / 2, base - size * (enemy ? .97 : .91) - lift, width, size);
+    } else {
+      ctx.fillStyle = enemy ? BASE_PAL.red : BASE_PAL.gold;
+      ctx.font = "bold " + Math.round(size / 2) + "px sans-serif";
       ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = flagType === "chest" ? "rgba(255,255,255,0.75)" : "rgba(10,13,19,0.85)";
-      const glyph = flagType === "monster" ? "怪" : flagType === "trap" ? "陷" : "箱";
-      ctx.strokeText(glyph, cx, fy + 1);
-      ctx.fillStyle = flagType === "chest" ? BASE_PAL.ink : "#FFF";
-      ctx.fillText(glyph, cx, fy + 1);
+      ctx.fillText(enemy ? "怪" : gate ? "階" : "！", cx, base);
     }
-
     ctx.restore();
   }
 
@@ -762,6 +617,7 @@ window.AbyssSweeper.FPV = (function () {
       rafId = requestAnimationFrame(drawScene);
     },
     setBiome,
+    creatureFrame,
     syncState(st) {
       stateRef = st;
       if (st && window.AbyssSweeper.CONFIG) {

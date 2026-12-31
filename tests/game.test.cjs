@@ -92,3 +92,64 @@ test("所有樓層的階梯與機關皆可步行抵達，事件與敵人的資�
     }
   });
 });
+
+test("透視粉塵只探查身旁八格，香囊可淨化兩格內的孢子", () => {
+  const grid = Array.from({ length: 7 }, (_, r) =>
+    Array.from({ length: 7 }, (_, c) => ({ r, c, content: "empty" })));
+  const origin = { r: 3, c: 3 };
+  assert.equal(Dungeon.scoutArea(grid, origin).nearby.length, 8);
+  grid[2][2].isWall = true;
+  grid[3][4].peeked = true;
+  grid[4][4].revealed = true;
+  grid[1][1].sporeObscured = true;
+  grid[0][3].sporeObscured = true;
+  const { nearby, obscured } = Dungeon.scoutArea(grid, origin);
+  assert.equal(nearby.length, 5);
+  assert.deepEqual(obscured, [grid[1][1]]);
+  assert.equal(Dungeon.scoutArea(grid, { r: 0, c: 0 }).nearby.length, 3);
+});
+
+test("序章的探查範圍會排除牆、已偵破的格子與玩家所在格", () => {
+  const { grid, start } = Dungeon.generateFloor(0);
+  assert.deepEqual(Dungeon.scoutArea(grid, start).nearby, [grid[1][1]]);
+  grid[1][1].peeked = true;
+  assert.deepEqual(Dungeon.scoutArea(grid, start).nearby, []);
+  assert.ok(grid.flat().every(tile => !("flag" in tile)));
+});
+
+test("所有章節、對話、魔物與迷宮圖集都有本機素材", () => {
+  const { statSync } = require("node:fs");
+  const { resolve } = require("node:path");
+  function check(file) {
+    assert.ok(file && statSync(resolve(__dirname, "..", file)).size > 0, file);
+  }
+  const enemies = Object.values(ENEMIES_DATA.ENEMIES);
+  assert.equal(new Set(enemies.map(e => e.image)).size, enemies.length);
+  for (const e of enemies) check(e.image);
+  for (const slide of Object.values(STORY_DATA.CUTSCENES).flat()) check(slide.image);
+  for (const camp of Object.values(STORY_DATA.CAMPS)) check(camp.image);
+  for (const ev of Object.values(STORY_DATA.FLOOR_EVENTS)) {
+    if (ev.speaker === "system") check(ev.image);
+    else check(CONFIG.CHARACTERS[ev.speaker].face);
+  }
+  for (const pose of ["idle", "sniff", "happy", "combat", "fall"]) check("assets/face-" + pose + ".jpg");
+  for (const file of ["walls.jpg", "panels.jpg", "ground.jpg", "props.png", "creatures.png"]) check("assets/" + file);
+});
+
+test("序章與五章都有戰場背景，每位首領都有去背戰鬥圖", () => {
+  const { readFileSync } = require("node:fs");
+  const { resolve } = require("node:path");
+  const asset = name => readFileSync(resolve(__dirname, "../assets", name));
+  for (const act of new Set(CONFIG.FLOORS.map(floor => floor.act))) {
+    const scene = asset("arena-" + act + ".jpg");
+    assert.equal(scene.readUInt16BE(0), 0xffd8);
+  }
+  const bosses = Object.values(ENEMIES_DATA.ENEMIES).filter(e => e.isBoss);
+  assert.equal(bosses.length, 5);
+  for (const boss of bosses) {
+    const png = asset("battle-" + boss.id.slice(5) + ".png");
+    assert.equal(png.readUInt32BE(0), 0x89504e47);
+    assert.ok(png.readUInt32BE(16) >= 600 && png.readUInt32BE(20) >= 600);
+    assert.equal(png[25], 6, boss.name + " 需要透明色版");
+  }
+});

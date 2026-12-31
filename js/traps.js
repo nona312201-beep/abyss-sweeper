@@ -32,7 +32,7 @@ window.AbyssSweeper.Traps = (function () {
     active.activeRune = -1;
     active.onUpdate();
 
-    const stepMs = active.overweight ? 420 : (active.flagged ? 620 : 520);
+    const stepMs = active.overweight ? 420 : (active.scouted ? 620 : 520);
     active.sequence.forEach((runeIdx, i) => {
       const tOn = setTimeout(() => {
         if (!active || active.resolved) return;
@@ -59,8 +59,7 @@ window.AbyssSweeper.Traps = (function () {
 
   function start(ctx) {
     cleanupListeners();
-    const { tile, floorIndex, hero, flagged, intelSource, misread, overweight, onUpdate, onResolve } = ctx;
-    const isMisread = !!misread && !flagged;
+    const { tile, floorIndex, hero, scouted, overweight, onUpdate, onResolve } = ctx;
     const tpl = CONFIG.TRAPS[tile.entityId] || CONFIG.TRAPS.rocks;
     const floorCfg = CONFIG.FLOORS[floorIndex] || {};
     const isTutorial = !!floorCfg.tutorial;
@@ -68,14 +67,8 @@ window.AbyssSweeper.Traps = (function () {
     const dmg = isTutorial ? 3 : tpl.baseDmg + Math.max(0, act - 1);
 
     const mods = [];
-    if (flagged) {
-      mods.push({
-        label: intelSource === "peek" ? "提前探出陷阱：判定大幅放寬" : "提前標記陷阱：判定大幅放寬",
-        good: true
-      });
-    }
-    if (isMisread) {
-      mods.push({ label: "誤判標記：慌亂中判定收緊", good: false });
+    if (scouted && tpl.mode !== "sequence") {
+      mods.push({ label: "已偵破陷阱，判定放寬", good: true });
     }
     if (hero.qteBonusPct > 0 && tpl.mode === "qte") {
       mods.push({ label: `角色/裝備安全區 +${hero.qteBonusPct}%`, good: true });
@@ -83,19 +76,19 @@ window.AbyssSweeper.Traps = (function () {
     if (hero.diceBonus > 0 && tpl.mode === "dice") {
       mods.push({ label: `裝備/天賦擲骰 +${hero.diceBonus}`, good: true });
     }
-    if (tpl.mode === "sequence" && flagged) {
+    if (tpl.mode === "sequence" && scouted) {
       mods.push({ label: "提前偵破：拆線步驟縮減且提示首碼", good: true });
     }
     if (overweight) {
       mods.push({ label: "背囊超重：判定收緊 / 節奏加快", good: false });
     }
 
-    if (!flagged) {
+    if (!scouted) {
       Audio.encounter();
     }
 
     if (tpl.mode === "qte") {
-      const safeWidth = Math.max(16, Math.min(74, 26 + (flagged ? 22 : 0) + (hero.qteBonusPct || 0) - (overweight ? 8 : 0) - (isMisread ? 10 : 0)));
+      const safeWidth = Math.max(16, Math.min(74, 26 + (scouted ? 22 : 0) + (hero.qteBonusPct || 0) - (overweight ? 8 : 0)));
       const perfectWidth = Math.min(13, Math.max(8, Math.round(safeWidth * 0.28)));
       const safeStart = Math.round(14 + Math.random() * (86 - 14 - safeWidth));
       const perfectStart = safeStart + Math.round((safeWidth - perfectWidth) / 2);
@@ -105,9 +98,7 @@ window.AbyssSweeper.Traps = (function () {
         tile,
         trap: tpl,
         dmg,
-        flagged: !!flagged,
-        misread: isMisread,
-        intelSource: intelSource || null,
+        scouted: !!scouted,
         overweight: !!overweight,
         mods,
         pos: 0,
@@ -146,7 +137,7 @@ window.AbyssSweeper.Traps = (function () {
       rafId = requestAnimationFrame(step);
     } else if (tpl.mode === "sequence") {
       const baseLen = tpl.seqLen || 3;
-      const seqLen = Math.max(2, baseLen - (flagged ? 1 : 0) + (isMisread ? 1 : 0));
+      const seqLen = Math.max(2, baseLen - (scouted ? 1 : 0));
       const sequence = [];
       for (let i = 0; i < seqLen; i++) {
         let pick = Math.floor(Math.random() * 4);
@@ -158,9 +149,7 @@ window.AbyssSweeper.Traps = (function () {
         tile,
         trap: tpl,
         dmg,
-        flagged: !!flagged,
-        misread: isMisread,
-        intelSource: intelSource || null,
+        scouted: !!scouted,
         overweight: !!overweight,
         mods,
         glyphs: RUNE_GLYPHS,
@@ -179,15 +168,13 @@ window.AbyssSweeper.Traps = (function () {
       playSequencePlayback();
     } else {
       const bonus = (hero.diceBonus || 0) - (overweight ? 1 : 0);
-      const dc = Math.max(5, (tpl.dc || 7) + (act >= 4 ? 1 : 0) - (flagged ? 2 : 0) + (isMisread ? 1 : 0));
+      const dc = Math.max(5, (tpl.dc || 7) + (act >= 4 ? 1 : 0) - (scouted ? 2 : 0));
       active = {
         mode: "dice",
         tile,
         trap: tpl,
         dmg,
-        flagged: !!flagged,
-        misread: isMisread,
-        intelSource: intelSource || null,
+        scouted: !!scouted,
         overweight: !!overweight,
         mods,
         dc,
@@ -239,7 +226,7 @@ window.AbyssSweeper.Traps = (function () {
       active.inputIdx++;
       if (active.inputIdx >= active.sequence.length) {
         resolveWith(
-          active.flagged || active.replaysLeft > 0 ? "perfect" : "pass",
+          active.scouted || active.replaysLeft > 0 ? "perfect" : "pass",
           "符文順序完全正確！機關核心安靜停擺，還回收了 1 顆探路石子與零件！"
         );
       } else {

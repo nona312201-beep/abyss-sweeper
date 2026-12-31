@@ -6,7 +6,9 @@
   <meta name="theme-color" content="#101824" />
   <link rel="preload" as="image" href="assets/story-ascend.jpg" />
   <title>深淵掃步 // ABYSS SWEEPER</title>
-  <link rel="stylesheet" href="css/style.css?v=5" />
+  <link rel="icon" href="assets/emblem.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="css/style.css?v=8" />
+  <link rel="stylesheet" href="css/battle.css?v=8" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -35,6 +37,7 @@
           <div class="portrait-stage" id="portrait-stage">
             <div class="portrait-art-clip">
               <img id="hero-portrait-img" src="" alt="主角立繪" class="portrait-img" />
+              <img id="hero-dialogue-img" src="assets/face-idle.jpg" alt="米婭" />
               <div id="portrait-fx" class="portrait-fx" aria-hidden="true"></div>
               <div class="lowhp-vignette" aria-hidden="true"></div>
             </div>
@@ -102,6 +105,10 @@
         <section id="inventory-panel" class="inventory-panel">
           <div class="section-head">
             <span>團隊行李包</span>
+            <button id="gear-open" type="button" aria-haspopup="dialog" aria-controls="gear-panel">
+              <svg width="17" height="19" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 1 2 5v6q1 8 10 12 9-4 10-12V5z"/><path fill="#202b3d" d="m12 5 3 6-3 6-3-6z"/></svg>
+              裝備效果 <span id="gear-count">0</span> ›
+            </button>
             <span id="armed-hint" class="armed-hint hidden">選擇目標格</span>
           </div>
           <div id="inventory-list" class="inventory-list"></div>
@@ -121,9 +128,7 @@
 
           <div class="tool-strip">
             <button id="tool-move" class="tool-btn active" type="button" data-mode="move">移動探路</button>
-            <button id="tool-flag" class="tool-btn" type="button" data-mode="flag" title="也可右鍵 / 手機長按格子標記">
-              標記 <span class="kbd">右鍵</span>
-            </button>
+            <button id="tool-actions" class="tool-btn" type="button" aria-haspopup="dialog" aria-controls="scout-menu" title="右鍵或長按地圖格可直接選擇目標（F）">探查 <span class="kbd">F</span></button>
             <button id="quick-sniff" class="tool-btn" type="button">嗅探 2</button>
             <button id="tool-map-toggle" class="tool-btn" type="button" title="收起或舉起手持地圖查看完整第一人稱視野">
               收起地圖 <span class="kbd">M</span>
@@ -195,7 +200,7 @@
         </div>
 
         <div class="board-footer-bar">
-          <span id="status-banner" role="status" class="status-banner">點擊迷霧格子邁出第一步。右鍵（手機長按）可循環標記怪物 / 陷阱 / 寶箱。</span>
+          <span id="status-banner" role="status" class="status-banner">點擊迷霧格子邁出第一步。右鍵或長按地圖格可開啟探查選單。</span>
           <span id="stairs-compass" class="stairs-compass hidden"></span>
         </div>
 
@@ -204,6 +209,76 @@
         </div>
       </section>
     </main>
+
+    <section id="battle" class="hidden" role="dialog" aria-modal="true" aria-labelledby="battle-name">
+      <div class="battle-field">
+        <div class="battle-backdrop"></div>
+        <div class="battle-ring"></div>
+        <div class="battle-actor">
+          <canvas id="battle-enemy" aria-hidden="true"></canvas>
+        </div>
+        <div class="battle-dust" aria-hidden="true"></div>
+        <div class="battle-flare"></div>
+      </div>
+      <div class="battle-hud">
+        <section class="battle-foe">
+          <div class="battle-tag"><span id="battle-rank"></span><span id="battle-phase"></span></div>
+          <h2 id="battle-name"></h2>
+          <div class="battle-meter" id="battle-enemy-bar"><i></i><b></b></div>
+          <div class="battle-values"><span id="battle-enemy-hp"></span><span id="battle-armor"></span></div>
+        </section>
+        <div class="battle-turn"><span id="battle-location"></span><strong id="battle-round"></strong></div>
+        <div class="battle-intent">
+          <div><span>敵方下一招</span><strong id="battle-prediction"></strong></div>
+          <b id="battle-intent-name"></b>
+          <small id="battle-advice"></small>
+        </div>
+        <button id="battle-menu" type="button" aria-label="戰鬥選單" title="戰鬥選單" aria-controls="battle-tray" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M3 12h18M3 19h18"/></svg>
+        </button>
+      </div>
+      <div class="battle-console">
+        <div class="battle-report" role="status" aria-live="polite" tabindex="0"></div>
+        <div class="battle-deck">
+          <button id="battle-hero" type="button" title="檢視米婭的裝備效果" aria-haspopup="dialog">
+            <img src="assets/face-combat.jpg" alt="" />
+            <span class="battle-vitals">
+              <span class="battle-values"><b>米婭</b><span id="battle-condition"></span></span>
+              <span class="battle-meter" id="battle-hero-bar"><i></i><b></b></span>
+              <span class="battle-values"><span id="battle-hero-hp"></span><small>裝備 ›</small></span>
+            </span>
+          </button>
+          <div class="battle-commands">
+            <button type="button" id="cb-attack">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 13 10-10 4-1-1 5-10 10M4 11l9 9M8 16l-5 5m-1-2 3 3"/></svg>
+              <span><b>揮擊</b><small></small></span>
+            </button>
+            <button type="button" id="cb-block">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 5v6q0 6 9 11 9-5 9-11V5zM12 6v11m-5-7h10"/></svg>
+              <span><b>舉包格擋</b><small></small></span>
+            </button>
+            <button type="button" id="cb-pack" aria-controls="battle-tray" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6V3h6v3M4 10Q4 6 8 6h8q4 0 4 4v11H4zM4 11l8 3 8-3M9 14v3h6v-3"/></svg>
+              <span><b>道具</b><small></small></span>
+            </button>
+            <button type="button" id="cb-party" aria-controls="battle-tray" aria-expanded="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M5 21q0-8 7-8t7 8M4 6a3 3 0 0 0 0 6m0 2q-3 1-3 5M20 6a3 3 0 0 1 0 6m0 2q3 1 3 5"/></svg>
+              <span><b>援護</b><small></small></span>
+            </button>
+            <button type="button" id="cb-flee">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5V3H3v18h9v-2M8 12h14l-6-6m6 6-6 6"/></svg>
+              <span><b>撤退</b><small></small></span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div id="battle-tray" class="hidden" role="dialog" aria-labelledby="battle-tray-title">
+        <section>
+          <header><h3 id="battle-tray-title"></h3><button id="battle-back" type="button" aria-label="關閉">×</button></header>
+          <div id="battle-options"></div>
+        </section>
+      </div>
+    </section>
 
     <section id="title-overlay" aria-labelledby="title-name">
       <div class="title-scene" aria-hidden="true">
@@ -239,6 +314,22 @@
       </div>
       <ol class="title-route" id="title-route" aria-label="冒險章節"></ol>
     </section>
+
+    <dialog id="gear-panel" aria-labelledby="gear-heading">
+      <header><div><h2 id="gear-heading">米婭的裝備</h2><div id="gear-summary"></div></div>
+        <form method="dialog"><button aria-label="關閉裝備" autofocus>×</button></form>
+      </header>
+      <div id="gear-stats"></div>
+      <div id="gear-list"></div>
+    </dialog>
+
+    <dialog id="scout-menu" aria-labelledby="scout-heading">
+      <div class="scout-header">
+        <div><strong id="scout-heading">探查</strong><small id="scout-target"></small></div>
+        <button type="button" id="scout-close" aria-label="關閉探查選單">×</button>
+      </div>
+      <div id="scout-options"></div>
+    </dialog>
 
     <dialog id="confirm-action" aria-labelledby="confirm-title" aria-describedby="confirm-details">
       <form method="dialog">
@@ -344,13 +435,13 @@
             </div>
 
             <div class="help-block">
-              <h3>標記、破招與章節機關</h3>
-              <p>右鍵標記或嗅探/石子偵破目標：踏入魔物觸發<strong>先手偷襲</strong>，踏入陷阱<strong>判定大幅放寬</strong>；標錯會受懲罰。戰鬥中敵人預告<strong>蓄力重擊</strong>時選擇<strong>舉包格擋</strong>可破招削甲並獲得下擊大幅增傷！遇到紫青色 <strong>?</strong> 代表被附近孢子囊干擾，清掉孢子囊或點燃驅霧香囊即可還原。</p>
+              <h3>探查、破招與章節機關</h3>
+              <p>在迷霧格按右鍵或長按開啟探查選單。嗅探和石子只探查指定格，透視粉塵會探查米婭周圍八格。提前偵破魔物可<strong>先手偷襲</strong>，偵破陷阱可<strong>放寬判定</strong>。戰鬥中敵人預告<strong>蓄力重擊</strong>時選擇<strong>舉包格擋</strong>可破招削甲並獲得下擊大幅增傷！遇到紫青色 <strong>?</strong> 代表被附近孢子囊干擾，清掉孢子囊或點燃驅霧香囊即可還原。</p>
             </div>
 
             <div class="help-block">
               <h3>快捷鍵速查</h3>
-              <p><span class="kbd">WASD</span> / <span class="kbd">方向鍵</span> 移動 · <span class="kbd">F</span> 標記 · <span class="kbd">Q</span> 獸人嗅探 · <span class="kbd">M</span> 收放地圖 · <span class="kbd">Space</span> 判定/繼續 · <span class="kbd">1–4</span> 符文拆線 · <span class="kbd">Esc</span> 關閉/取消。</p>
+              <p><span class="kbd">WASD</span> / <span class="kbd">方向鍵</span> 移動 · <span class="kbd">F</span> 探查選單 · <span class="kbd">Q</span> 獸人嗅探 · <span class="kbd">M</span> 收放地圖 · <span class="kbd">Space</span> 判定/繼續 · <span class="kbd">1–4</span> 符文拆線 · <span class="kbd">Esc</span> 關閉/取消。</p>
             </div>
           </div>
         </div>
@@ -420,19 +511,20 @@
   </div>
 
   <!-- Classic defer script chain (works seamlessly on file:// and http://) -->
-  <script defer src="js/config.js?v=full1"></script>
-  <script defer src="js/data-enemies.js?v=full1"></script>
-  <script defer src="js/data-items.js?v=full1"></script>
-  <script defer src="js/data-story.js?v=full1"></script>
-  <script defer src="js/save.js?v=5"></script>
-  <script defer src="js/audio.js?v=5"></script>
-  <script defer src="js/dungeon.js?v=full1"></script>
-  <script defer src="js/fpv.js?v=5"></script>
-  <script defer src="js/combat.js?v=full1"></script>
-  <script defer src="js/traps.js?v=5"></script>
-  <script defer src="js/camp.js?v=full1"></script>
-  <script defer src="js/renderer.js?v=5"></script>
-  <script defer src="js/ui-modals.js?v=5"></script>
-  <script defer src="js/game.js?v=5"></script>
+  <script defer src="js/config.js?v=8"></script>
+  <script defer src="js/data-enemies.js?v=8"></script>
+  <script defer src="js/data-items.js?v=8"></script>
+  <script defer src="js/data-story.js?v=8"></script>
+  <script defer src="js/save.js?v=8"></script>
+  <script defer src="js/audio.js?v=8"></script>
+  <script defer src="js/dungeon.js?v=8"></script>
+  <script defer src="js/fpv.js?v=8"></script>
+  <script defer src="js/combat.js?v=8"></script>
+  <script defer src="js/traps.js?v=8"></script>
+  <script defer src="js/camp.js?v=8"></script>
+  <script defer src="js/battle.js?v=8"></script>
+  <script defer src="js/renderer.js?v=8"></script>
+  <script defer src="js/ui-modals.js?v=8"></script>
+  <script defer src="js/game.js?v=8"></script>
 </body>
 </html>

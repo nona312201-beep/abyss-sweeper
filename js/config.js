@@ -39,6 +39,7 @@ window.AbyssSweeper.CONFIG = {
       id: "mia",
       name: "米婭",
       role: "狐耳小行李員",
+      face: "assets/face-idle.jpg",
       portrait: "assets/hero-girl.jpg",
       accent: "#E65A38"
     },
@@ -46,6 +47,7 @@ window.AbyssSweeper.CONFIG = {
       id: "noah",
       name: "諾亞",
       role: "犬耳見習行李員",
+      face: "assets/face-noah.jpg",
       portrait: "assets/hero-boy.jpg",
       happyPortrait: "assets/npc-noah-happy.jpg",
       accent: "#C5935A"
@@ -54,6 +56,7 @@ window.AbyssSweeper.CONFIG = {
       id: "captain",
       name: "格雷隊長",
       role: "重甲戰士 · 隊長",
+      face: "assets/face-captain.jpg",
       portrait: "assets/npc-captain.jpg",
       accent: "#46607A"
     },
@@ -61,6 +64,7 @@ window.AbyssSweeper.CONFIG = {
       id: "mage",
       name: "芙蕾雅",
       role: "紅斗篷見習法師",
+      face: "assets/face-mage.jpg",
       portrait: "assets/npc-mage.jpg",
       accent: "#E65A38"
     },
@@ -68,6 +72,7 @@ window.AbyssSweeper.CONFIG = {
       id: "scout",
       name: "席恩",
       role: "暗披風資深斥候",
+      face: "assets/face-scout.jpg",
       portrait: "assets/npc-scout.jpg",
       accent: "#46607A"
     },
@@ -75,7 +80,7 @@ window.AbyssSweeper.CONFIG = {
       id: "system",
       name: "深淵紀錄",
       role: "古代遺蹟",
-      portrait: "assets/story-radio.svg",
+      portrait: "assets/story-radio.jpg",
       accent: "#C5935A"
     }
   },
@@ -165,7 +170,7 @@ window.AbyssSweeper.CONFIG = {
       chests: 1,
       wallRatio: 0,
       tutorial: true,
-      objective: "熟悉感官數字、嗅探與標記，爬出塌方通道。"
+      objective: "熟悉感官數字、嗅探與道具探查，爬出塌方通道。"
     },
     {
       code: "B10F",
@@ -346,7 +351,7 @@ window.AbyssSweeper.CONFIG = {
       baseDmg: 4,
       minAct: 1,
       desc: "牆縫傳出機括繃緊的輕響，看準間隙閃身躲箭！",
-      codex: "藏於牆磚孔洞的彈簧箭匣，提前標記能預判發射方向。"
+      codex: "藏於牆磚孔洞的彈簧箭匣，提前探查能預判發射方向。"
     },
     venom: {
       id: "venom",
@@ -387,7 +392,7 @@ window.AbyssSweeper.CONFIG = {
       baseDmg: 5,
       minAct: 2,
       desc: "兩側巨齒輪猛然合攏！抓住狹窄空隙側身穿過！",
-      codex: "速度較快的機械軋板，建議先嗅探或標記以大幅放寬安全區。"
+      codex: "速度較快的機械軋板，建議先嗅探或投擲石子以大幅放寬安全區。"
     },
     spore_pod: {
       id: "spore_pod",

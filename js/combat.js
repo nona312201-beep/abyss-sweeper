@@ -127,8 +127,6 @@ window.AbyssSweeper.Combat = (function () {
       floorIndex,
       hero,
       ambush,
-      intelSource,
-      misread,
       bossWeakened,
       partyAssistEnabled,
       getMorale,
@@ -147,8 +145,6 @@ window.AbyssSweeper.Combat = (function () {
       hero,
       turn: 1,
       ambush: !!ambush && !enemy.isBoss,
-      intelSource: intelSource || null,
-      misread: !!misread && !ambush && !enemy.isBoss,
       bossWeakened: !!bossWeakened && enemy.isBoss,
       partyAssistEnabled: !!partyAssistEnabled,
       getMorale: getMorale || (() => 0),
@@ -189,19 +185,6 @@ window.AbyssSweeper.Combat = (function () {
         setTimeout(() => finish("win"), 420);
         return active;
       }
-    } else if (active.misread) {
-      const dmg = Math.max(1, enemy.atk);
-      hero.hp = Math.max(0, hero.hp - dmg);
-      active.feedback = `你把這裡誤判成別的東西，被「${enemy.name}」搶先攻擊，受到 ${dmg} 點傷害！`;
-      Audio.hit();
-      if (hero.hp <= 0) {
-        active.busy = true;
-        active.onUpdate("hit");
-        setTimeout(() => finish("lose"), 400);
-        return active;
-      }
-      active.onUpdate("hit");
-      return active;
     } else {
       Audio.encounter();
     }
@@ -511,8 +494,6 @@ window.AbyssSweeper.Combat = (function () {
       intent: currentIntent(active.enemy, active.hero),
       turn: active.turn,
       ambush: active.ambush,
-      intelSource: active.intelSource,
-      misread: active.misread,
       riposteReady: active.riposteReady,
       partyAssistEnabled: active.partyAssistEnabled,
       morale: active.getMorale(),

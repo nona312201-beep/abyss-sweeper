@@ -43,6 +43,41 @@ window.AbyssSweeper.Renderer = (function () {
     nav.innerHTML = parts.join(`<span class="floor-arrow">›</span>`);
   }
 
+  const gearIcons = {
+    shortblade: "M3 21l6-6m-4-4 8 8M8 14l9-11 5-1-1 5-11 9",
+    reinforced_pack: "M9 6V3h6v3M4 10Q4 6 8 6h8q4 0 4 4v11H4zM4 11l8 3 8-3M9 14v3h6v-3",
+    swift_boots: "M5 3h10l-2 10 7 3q2 1 1 5H4L6 8zM6 7h8M5 17h6",
+    party_charm: "M3 3l9 6 9-6M12 9l6 6-6 7-6-7zM12 13v4",
+    freya_lens: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M7 10q0-3 3-3m6 8 5 6",
+    sian_cloak: "M7 8Q12-3 17 8l5 13H2zM7 8l5 4 5-4M12 12l-3 8",
+    captain_buckler: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6l5 6-5 6-5-6z",
+    brass_compass: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M17 7l-3 7-7 3 3-7z",
+    noah_harness: "M4 3h4l3 10h2l3-10h4l-4 14H8zM7 21h10M12 17v4",
+    starlight_lantern: "M9 5a3 3 0 1 1 6 0M4 9l8-5 8 5zM6 9l1 11h10l1-11M5 21h14M12 12v5m-2-3h4"
+  };
+
+  function showGear({ hero, gear }) {
+    const panel = document.getElementById("gear-panel");
+    const items = gear.map(id => ITEMS_DATA.GEAR[id]).filter(Boolean);
+    const weight = items.reduce((sum, item) => sum + item.weight, 0);
+    document.getElementById("gear-summary").textContent =
+      `共 ${items.length} 件 · 占用負重 ${weight} · 取得後自動生效`;
+    const stats = [
+      ["攻擊力", hero.atk], ["生命上限", hero.maxHp], ["負重上限", hero.maxWeight],
+      ["格擋減傷", Math.min(85, Math.round(65 + 100 * (hero.blockBonus || 0))) + "%"]
+    ];
+    document.getElementById("gear-stats").innerHTML = stats.map(([key, value]) =>
+      `<span>${key}<strong>${value}</strong></span>`).join("");
+    document.getElementById("gear-list").innerHTML = items.map(g => `
+      <article class="${g.isKeyRelic ? "key-relic" : ""}">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${gearIcons[g.id]}"/></svg>
+        <div><h3>${escapeHtml(g.name)}</h3><p>${escapeHtml(g.desc)}</p>
+        <small>${g.isKeyRelic ? "關鍵聖遺物 · " : ""}${g.weight ? "負重 +" + g.weight : "不占負重"}</small></div>
+      </article>`).join("") || "<p>尚未取得裝備。打開寶箱、完成事件或與營地夥伴交談，就有機會取得裝備。</p>";
+    panel.showModal();
+    panel.scrollTop = 0;
+  }
+
   function renderHeroPanel(state, weight, handlers) {
     const { hero, phase, armedItem, inventory, gear } = state;
     const floorCfg = CONFIG.FLOORS[state.floorIndex] || {};
@@ -52,6 +87,10 @@ window.AbyssSweeper.Renderer = (function () {
     document.getElementById("hero-badge").classList.toggle("badge-poison", hero.poisonTurns > 0);
 
     const img = document.getElementById("hero-portrait-img");
+    const face = document.getElementById("hero-dialogue-img");
+    const pose = hero.poses?.[state.heroPose] ? state.heroPose : "idle";
+    const faceUrl = "assets/face-" + pose + ".jpg";
+    if (face.getAttribute("src") !== faceUrl) face.src = faceUrl;
     const desiredSrc = (hero.poses && hero.poses[state.heroPose]) || hero.portrait;
     if (img.getAttribute("src") !== desiredSrc) {
       img.setAttribute("src", desiredSrc);
@@ -82,15 +121,11 @@ window.AbyssSweeper.Renderer = (function () {
     document.getElementById("stat-disarms").textContent = state.stats.disarms;
 
     const gearRow = document.getElementById("gear-row");
-    const gearChips = gear.map((gid) => {
-      const g = ITEMS_DATA.GEAR[gid];
-      if (!g) return "";
-      return `<span class="gear-chip${g.isKeyRelic ? " relic" : ""}" title="${escapeHtml(g.desc)}">${escapeHtml(g.name)}</span>`;
-    });
-    if (floorCfg.partyAssist) {
-      gearChips.unshift(`<span class="gear-chip morale-chip" title="第五章小隊援護士氣（滿 3 點可於戰鬥呼喚隊友）">小隊士氣 ${state.morale || 0}/6</span>`);
-    }
-    gearRow.innerHTML = gearChips.join("");
+    gearRow.textContent = floorCfg.partyAssist ? "士氣 " + (state.morale || 0) + "/6" : "";
+    document.getElementById("gear-count").textContent = gear.length;
+    const gearButton = document.getElementById("gear-open");
+    gearButton.disabled = state.isWalking || !["explore", "combat"].includes(phase);
+    gearButton.onclick = () => showGear(state);
 
     // Sniff range & max display
     const sniffRange = hero.sniffRange || 2;
@@ -297,7 +332,7 @@ window.AbyssSweeper.Renderer = (function () {
   }
 
   function renderBoard(state, handlers) {
-    const { grid, playerPos, floorIndex, mode, armedItem, sniffMode, sniffCharges } = state;
+    const { grid, playerPos, floorIndex, armedItem, sniffMode, sniffCharges } = state;
     const cfg = CONFIG.FLOORS[floorIndex];
     const counts = Dungeon.countRemaining(grid);
     const locks = state.locks || {};
@@ -328,8 +363,8 @@ window.AbyssSweeper.Renderer = (function () {
       ${cfg.tutorial ? "" : `<span class="cnt-surprise${(state.floorSurprises || 0) === 0 ? " perfect" : ""}">意外 ${state.floorSurprises || 0}</span>`}
     `;
 
-    document.getElementById("tool-move").classList.toggle("active", mode === "move" && !sniffMode && !armedItem);
-    document.getElementById("tool-flag").classList.toggle("active", mode === "flag" && !sniffMode && !armedItem);
+    document.getElementById("tool-move").classList.toggle("active", !sniffMode && !armedItem);
+    document.getElementById("tool-actions").disabled = state.phase !== "explore" || state.isWalking || (cfg.tutorial && state.tutIntroStep < 3);
     const tut = state.tutorialGuide || null;
     const sniffBtn = document.getElementById("tool-sniff");
     sniffBtn.classList.toggle("active", sniffMode);
@@ -384,6 +419,7 @@ window.AbyssSweeper.Renderer = (function () {
     const gridEl = document.getElementById("dungeon-grid");
     const rows = grid.length;
     const cols = grid[0].length;
+    gridEl.style.setProperty("--material-pos", (cfg.act % 3) * 50 + "% " + Math.floor(cfg.act / 3) * 100 + "%");
     gridEl.dataset.cols = cols;
     gridEl.dataset.rows = rows;
     gridEl.style.gridTemplateColumns = "repeat(" + cols + ", var(--tile-size))";
@@ -402,7 +438,8 @@ window.AbyssSweeper.Renderer = (function () {
       for (let c = 0; c < cols; c++) {
         const t = grid[r][c];
         if (t.isWall) {
-          fragments.push(`<div class="tile tile-wall" aria-label="牆"></div>`);
+          const accent = (c * 7 + r * 11 + floorIndex) % 3 === 0;
+          fragments.push(`<div class="tile tile-wall${accent ? " accent-wall" : ""}" aria-label="牆"></div>`);
           continue;
         }
 
@@ -421,13 +458,6 @@ window.AbyssSweeper.Renderer = (function () {
             classes.push("targetable");
           }
 
-          if (t.flag === "monster") {
-            inner = `<span class="flag-badge flag-monster" title="標記：魔物">怪</span>`;
-          } else if (t.flag === "trap") {
-            inner = `<span class="flag-badge flag-trap" title="標記：陷阱">陷</span>`;
-          } else if (t.flag === "chest") {
-            inner = `<span class="flag-badge flag-chest" title="標記：寶箱">箱</span>`;
-          }
         } else if (!t.revealed && t.peeked) {
           classes.push("tile-revealed", "tile-peeked");
           const key = `${r},${c}`;
@@ -481,7 +511,7 @@ window.AbyssSweeper.Renderer = (function () {
             classes.push("tile-has-player");
             const dirIdx = ((state.facing || 0) % 4 + 4) % 4;
             inner += `<span class="facing-arrow dir-${dirIdx}" aria-hidden="true"></span>`;
-            inner += `<span class="player-token"><img src="${state.hero.portrait}" alt="${escapeHtml(state.hero.name)}" /></span>`;
+            inner += `<span class="player-token"><img src="${CONFIG.CHARACTERS.mia.face}" alt="${escapeHtml(state.hero.name)}" /></span>`;
           } else if (t.content === "stairs") {
             inner += `<span class="glyph-stairs">${STAIRS_SVG}</span>`;
             if (state.stairsLocked) {
@@ -540,7 +570,7 @@ window.AbyssSweeper.Renderer = (function () {
     }
     gridEl.onpointerleave = clearPath;
     gridEl.onpointerover = e => {
-      if (e.pointerType !== "mouse" || state.isWalking || mode !== "move" || armedItem || sniffMode) return;
+      if (e.pointerType !== "mouse" || state.isWalking || armedItem || sniffMode) return;
       const tile = e.target.closest(".tile");
       if (tile && tile.contains(e.relatedTarget)) return;
       clearPath();
@@ -643,105 +673,6 @@ window.AbyssSweeper.Renderer = (function () {
     document.getElementById("status-banner").textContent = text;
   }
 
-  function showCombatOverlay(combatState, hero, weightRatio, actions) {
-    const ov = document.getElementById("event-overlay");
-    const card = document.getElementById("event-card");
-    card.dataset.kind = "combat";
-    const { enemy, intent, ambush, riposteReady, partyAssistEnabled, morale, feedback, enemyHitFx, busy } = combatState;
-    const hpPct = Math.max(0, Math.min(100, (enemy.hp / enemy.maxHp) * 100));
-    const fleePct = Math.min(100, Math.round(((weightRatio <= 0.5 ? 1.0 : weightRatio <= 1.0 ? 0.78 : 0.55) + (hero.fleeBonus || 0)) * 100));
-    const estDmg = Math.max(1, hero.atk + (riposteReady ? (hero.riposteBonus || 3) : 0) - (intent.type === "guard" ? 1 : 0) - (riposteReady ? 0 : (enemy.armor || 0)));
-
-    const supplies = Object.entries(actions.inventory).map(([id, qty]) => {
-      const item = ITEMS_DATA.ITEMS[id];
-      if (!qty || !item || !["any", "combat"].includes(item.context)) return "";
-      return `<button type="button" data-supply="${id}" title="${escapeHtml(item.desc)}" ${busy ? "disabled" : ""}>${escapeHtml(item.name)} ×${qty}</button>`;
-    }).join("");
-    const assistsHtml = partyAssistEnabled ? `
-      <div class="assist-bar">
-        <div class="assist-head">
-          <span>小隊戰術援護</span>
-          <strong>士氣 ${morale} / 6（消耗 3）</strong>
-        </div>
-        <div class="assist-btns">
-          ${Object.values(ENEMIES_DATA.PARTY_ASSISTS).map((a) => `
-            <button type="button" class="assist-btn" data-assist-id="${a.id}" ${busy || morale < a.cost ? "disabled" : ""} title="${escapeHtml(a.desc)}">
-              <span class="assist-glyph">${escapeHtml(a.glyph)}</span>
-              <span>${escapeHtml(a.name)}</span>
-            </button>
-          `).join("")}
-        </div>
-      </div>
-    ` : "";
-
-    card.innerHTML = `
-      <div class="event-head ${enemy.isBoss ? "head-boss" : "head-combat"}">
-        <div>
-          <div class="event-type-tag">${enemy.isBoss ? (enemy.title || "CHAPTER BOSS // 首領決戰") : "COMBAT // 遭遇魔物"}</div>
-          <h3 class="event-title">${escapeHtml(enemy.name)}</h3>
-        </div>
-        <div class="combat-badges">
-          ${enemy.isBoss ? `<span class="event-bonus-tag tag-gold">階段 ${enemy.phase}</span>` : ""}
-          ${enemy.armor > 0 ? `<span class="event-bonus-tag tag-blue">護甲 ${enemy.armor}</span>` : ""}
-          ${ambush ? `<span class="event-bonus-tag">${combatState.intelSource === "peek" ? "已偵破 · 偷襲!" : "先手偷襲!"}</span>` : combatState.misread ? `<span class="event-bonus-tag">誤判 · 敵搶攻!</span>` : `<span class="event-bonus-tag" style="background:var(--accent-blue)">回合 ${combatState.turn}</span>`}
-        </div>
-      </div>
-      <div class="event-body">
-        <div class="combat-health">米婭　HP ${hero.hp} / ${hero.maxHp}${hero.poisonTurns > 0 ? "　中毒" : ""}</div>
-        <div class="combat-stage">
-          <div class="enemy-art-box${enemyHitFx ? " hit" : ""}${enemy.isBoss ? " is-boss" : ""}">
-            <img src="${enemy.image}" alt="${escapeHtml(enemy.name)}" />
-            ${enemy.isBoss ? `<span class="enemy-elite-badge">首領</span>` : enemy.elite ? `<span class="enemy-elite-badge">強敵</span>` : ""}
-          </div>
-          <div class="enemy-stats">
-            <div class="meter">
-              <div class="meter-label">
-                <span>敵人 HP</span>
-                <strong>${enemy.hp} / ${enemy.maxHp}</strong>
-              </div>
-              <div class="meter-track">
-                <div class="meter-fill meter-hp" style="width:${hpPct}%"></div>
-              </div>
-            </div>
-            <div class="intent-box${intent.type === "stunned" ? " stunned" : intent.shrouded ? " shrouded" : intent.type === "heavy" ? " heavy" : ""}">
-              下次意圖：${escapeHtml(intent.label)}${!intent.shrouded && intent.dmg > 0 ? ` (${intent.dmg}傷)` : ""}
-            </div>
-            ${riposteReady ? `<div class="riposte-pill">★ 破招蓄力就緒：下次揮擊無視護甲並大幅增傷！</div>` : ""}
-            <div class="combat-feedback">${escapeHtml(feedback)}</div>
-          </div>
-        </div>
-        ${assistsHtml}
-        <div class="event-actions">
-          <button type="button" class="action-btn primary" id="cb-attack" ${busy ? "disabled" : ""}>
-            ${riposteReady ? "破招反擊！" : "揮擊"}
-            <small>預估造成 ${estDmg} 傷害</small>
-          </button>
-          <button type="button" class="action-btn blue" id="cb-block" ${busy ? "disabled" : ""}>
-            舉包格擋
-            <small>減傷${Math.round(Math.min(85, (0.65 + (hero.blockBonus || 0)) * 100))}% · 反震${2 + (hero.counterBonus || 0)}${intent.type === "heavy" && !intent.shrouded ? "·可破招!" : ""}</small>
-          </button>
-          <button type="button" class="action-btn" id="cb-flee" ${busy || enemy.isBoss ? "disabled" : ""}>
-            ${enemy.isBoss ? "無法撤退" : "嘗試撤退"}
-            <small>${enemy.isBoss ? "首領封鎖階梯" : `成功率 ${fleePct}%`}</small>
-          </button>
-        </div>
-        <div class="combat-supplies">${supplies}</div>
-        <div class="combat-hint-note">敵人蓄力重擊時，舉包格擋可削弱護甲，並強化下一次揮擊。</div>
-      </div>
-    `;
-
-    ov.classList.remove("hidden");
-    card.querySelectorAll("[data-supply]").forEach(btn => {
-      btn.onclick = () => actions.onUseItem(btn.dataset.supply);
-    });
-    card.querySelector("#cb-attack").addEventListener("click", actions.onAttack);
-    card.querySelector("#cb-block").addEventListener("click", actions.onBlock);
-    card.querySelector("#cb-flee").addEventListener("click", actions.onFlee);
-    card.querySelectorAll("[data-assist-id]").forEach((btn) => {
-      btn.addEventListener("click", () => actions.onAssist && actions.onAssist(btn.dataset.assistId));
-    });
-  }
-
   function showTrapOverlay(trapState, kitInfo, actions) {
     const ov = document.getElementById("event-overlay");
     const card = document.getElementById("event-card");
@@ -769,7 +700,7 @@ window.AbyssSweeper.Renderer = (function () {
     } else if (trapState.mode === "sequence") {
       const dots = trapState.sequence.map((rIdx, i) => {
         const done = i < trapState.inputIdx;
-        const hint = trapState.flagged && i === 0 && !done ? trapState.glyphs[rIdx] : (done ? "✓" : i + 1);
+        const hint = trapState.scouted && i === 0 && !done ? trapState.glyphs[rIdx] : (done ? "✓" : i + 1);
         return `<span class="seq-dot${done ? " done" : ""}">${hint}</span>`;
       }).join("");
       const btns = trapState.glyphs.map((g, i) => {
@@ -843,7 +774,7 @@ window.AbyssSweeper.Renderer = (function () {
           <div class="event-type-tag">TRAP JUDGEMENT // 機關判定</div>
           <h3 class="event-title">${escapeHtml(trapState.trap.name)}</h3>
         </div>
-        ${trapState.flagged ? `<span class="event-bonus-tag tag-blue">${trapState.intelSource === "peek" ? "已偵破 · 謹慎拆解!" : "提前標記 · 謹慎拆解!"}</span>` : trapState.misread ? `<span class="event-bonus-tag">誤判觸發 · 判定收緊!</span>` : `<span class="event-bonus-tag">意外觸發</span>`}
+        ${trapState.scouted ? `<span class="event-bonus-tag tag-blue">已偵破 · 謹慎拆解！</span>` : `<span class="event-bonus-tag">意外觸發</span>`}
       </div>
       <div class="event-body">
         <div class="trap-desc-text">${escapeHtml(trapState.trap.desc)}</div>
@@ -991,6 +922,7 @@ window.AbyssSweeper.Renderer = (function () {
   }
 
   function hideEventOverlay() {
+    window.AbyssSweeper.Battle.hide();
     document.getElementById("event-overlay").classList.add("hidden");
   }
 
@@ -1030,7 +962,7 @@ window.AbyssSweeper.Renderer = (function () {
     fitBoard,
     renderSenseAndLog,
     setStatus,
-    showCombatOverlay,
+    showGear,
     showTrapOverlay,
     showChestOverlay,
     showStairsOverlay,

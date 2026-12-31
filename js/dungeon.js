@@ -41,7 +41,6 @@ window.AbyssSweeper.Dungeon = (function () {
       peeked: false,
       content: "empty", // empty | monster | trap | chest | stairs | event | lever | spore | stele
       cleared: false,
-      flag: null,       // null | monster | trap | chest
       monsterCount: 0,
       trapCount: 0,
       hasChestNearby: false,
@@ -423,7 +422,6 @@ window.AbyssSweeper.Dungeon = (function () {
         if (!nb.revealed) {
           nb.revealed = true;
           nb.peeked = false;
-          nb.flag = null;
           newlyRevealed++;
         }
 
@@ -487,6 +485,23 @@ window.AbyssSweeper.Dungeon = (function () {
     return null;
   }
 
+  // 選單與實際使用共用範圍，避免以右鍵點選的遠處格子為中心。
+  function scoutArea(grid, { r, c }) {
+    const nearby = [];
+    const obscured = [];
+    for (let dr = -2; dr <= 2; dr++) {
+      for (let dc = -2; dc <= 2; dc++) {
+        const tile = grid[r + dr]?.[c + dc];
+        if (!tile || tile.isWall) continue;
+        if (tile.sporeObscured) obscured.push(tile);
+        if (Math.max(Math.abs(dr), Math.abs(dc)) === 1 && !tile.revealed && !tile.peeked) {
+          nearby.push(tile);
+        }
+      }
+    }
+    return { nearby, obscured };
+  }
+
   function countRemaining(grid) {
     let monsters = 0;
     let traps = 0;
@@ -519,6 +534,7 @@ window.AbyssSweeper.Dungeon = (function () {
     floodRevealSafe,
     isReachableFog,
     findPath,
+    scoutArea,
     countRemaining
   };
 })();
